@@ -65,11 +65,12 @@ export function fakeCloud({ accounts = {} } = {}) {
     setDoc: async (ref, data) => {
       calls.setDoc.push({ path: ref.path, data, appName: ref.appName });
       if (mode.setDoc === 'hang') return new Promise(() => {});
-      if (mode.setDoc !== 'ok') throw fail('unavailable');
+      if (mode.setDoc !== 'ok') throw fail(mode.setDoc === 'denied' ? 'permission-denied' : 'unavailable');
       allowed(ref);
       docs.set(ref.path, { ...docs.get(ref.path), ...data });
     },
     getDocs: async ref => {
+      if (mode.getDocs === 'empty') return { forEach() {} };        // як справжній SDK без зв'язку: порожній кеш без помилки
       if (mode.getDocs !== 'ok') throw fail('unavailable');
       allowed(ref);
       return { forEach(cb) { for (const [p, d] of docs) if (p.startsWith(ref.path + '/')) cb({ id: p.slice(ref.path.length + 1), data: () => d }); } };

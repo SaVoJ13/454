@@ -221,6 +221,12 @@
 <p class="card-sub" data-i18n="statsNote">Враховано збережені місяці періоду.</p>
 </div></div></div></section>
 </main>
+<div class="sheet-backdrop hidden" id="switchBackdrop"></div>
+<div class="sheet ask hidden" id="switchAsk" role="alertdialog" aria-modal="true" aria-labelledby="switchAskText">
+<p class="ask-text" id="switchAskText" data-i18n="askUnsaved">Не збережено: немає зв'язку</p>
+<button type="button" id="btn-ask-stay" class="btn primary" data-i18n="askStay">Залишитись</button>
+<button type="button" id="btn-ask-leave" class="btn multi" data-i18n="askLeave">Перемкнути без збереження</button>
+</div>
 <div class="sheet-backdrop hidden" id="cloudBackdrop"></div>
 <section class="sheet hidden" id="cloudSheet" role="dialog" aria-modal="true" aria-labelledby="cloudOutTitle" tabindex="-1">
 <div class="sheet-handle" aria-hidden="true"></div>

@@ -5,7 +5,8 @@ import { installFakeDom, findAll } from './fake-dom.mjs';
 import { fakeCloud } from './fake-cloud.mjs';
 
 const { getEl, fire, fireWindow, store } = installFakeDom();
-const fc = fakeCloud({ accounts: { 'a@x.pl': 'u_a', 'b@x.pl': 'u_b' } });
+const fc = fakeCloud({ accounts: { 'a@x.pl': 'u_a', 'b@x.pl': 'u_b', 'c@x.pl': 'u_c', 'a2@x.pl': 'u_a2' } });
+for (const id of ['switchAsk', 'switchBackdrop']) getEl(id).classList.add('hidden');   // як у розмітці
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const { dict } = await import('../js/i18n.js');
 
@@ -16,6 +17,7 @@ const cloudMonth = (uid, id) => fc.docs.get(`users/${uid}/months/${id}`);
 const ids = Array.from({ length: 20 }, (_, i) => `${2025 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`);
 ids.forEach((id, i) => putCloud('u_a', id, month(i + 1)));
 putCloud('u_b', '2026-06', month(3));
+putCloud('u_a2', '2026-06', month(6));
 const settings = { baseSalary: 8100, under26: 'no', ppk: 'no', insurance: 'no', extraDeduction: 0 };
 fc.docs.set('users/u_a/profile/userProfile', settings);
 
@@ -43,6 +45,9 @@ const morning = () => getEl('morningShifts').value;
 const toast = () => getEl('toast').innerText;
 const clearToast = () => { getEl('toast').innerText = ''; };
 const writes = () => fc.calls.setDoc.length;
+const asking = () => !getEl('switchAsk').classList.contains('hidden');
+const start = name => pill(name).handlers.click[0]();             // без await: дотик чекає на відповідь у вікні
+const answer = async id => { await fire(getEl(id), 'click'); await sleep(80); };
 const offline = async on => { navigator.onLine = !on; await fireWindow(on ? 'offline' : 'online'); await sleep(60); };
 const blocked = reason => dict.uk.toastSwitchBlocked.replace('{reason}', reason);
 
@@ -73,17 +78,45 @@ before = writes(); await open('Богдан'); assert.equal(writes(), before); a
 
 // помилка запису: профіль не перемикається, причина показана, введене лишається
 await open('Анна'); await select('2026-06'); await type('morningShifts', '13');
-for (const [mode, reason] of [['fail', dict.uk.errNetwork], ['hang', dict.uk.errNetwork]]) {
-  fc.mode.setDoc = mode; clearToast(); await open('Богдан'); await sleep(80);
-  assert.deepEqual([active(), morning(), toast()], ['Анна', '13', blocked(reason)], mode);
+fc.mode.setDoc = 'denied'; clearToast(); await open('Богдан');
+assert.deepEqual([active(), morning(), toast(), asking()], ['Анна', '13', blocked(dict.uk.errPermission), false], 'помилка доступу — без вибору');
+// хмара не відповідає (мережа є) — те саме, що без мережі: вибір; «Залишитись» нічого не змінює
+for (const mode of ['fail', 'hang']) {
+  fc.mode.setDoc = mode; clearToast(); const tap = start('Богдан'); await sleep(120);
+  assert.deepEqual([asking(), toast()], [true, ''], mode);
+  await answer('btn-ask-stay'); await tap;
+  assert.deepEqual([asking(), active(), morning()], [false, 'Анна', '13'], mode);
 }
 fc.mode.setDoc = 'ok';
-// без мережі — теж не перемикається (рішення власника), нічого не пишеться; «+» так само
+// без мережі: «Залишитись»
 await offline(true); before = writes(); clearToast();
-await open('Дім'); assert.deepEqual([active(), toast(), writes()], ['Анна', blocked(dict.uk.errNetwork), before]);
-clearToast(); await click('btn-profile-add');
-assert.deepEqual([getEl('btn-profile-add').attrs['aria-pressed'], toast()], ['false', blocked(dict.uk.errNetwork)], '«+» не відкрився');
-await offline(false);
+let tap = start('Дім'); await sleep(60);
+assert.equal(asking(), true); assert.equal(getEl('appMain').inert, true);
+await open('Богдан'); assert.equal(active(), 'Анна', 'поки триває вибір, інші перемикання не приймаються');
+await answer('btn-ask-stay'); await tap;
+assert.deepEqual([asking(), getEl('appMain').inert, active(), morning(), writes()], [false, false, 'Анна', '13', before]);
+// «Назад», Esc і затемнення = «Залишитись»; зміни лишаються незбереженими — питаємо знову
+tap = start('Дім'); await sleep(40); assert.equal(window.salaryBack(), true); await tap;
+assert.deepEqual([asking(), active()], [false, 'Анна']);
+tap = start('Дім'); await sleep(40); await answer('switchBackdrop'); await tap;
+assert.deepEqual([asking(), active()], [false, 'Анна']);
+// «Перемкнути без збереження»: перемкнуто, нічого не записано, незбережене втрачено
+tap = start('Дім'); await sleep(40); await answer('btn-ask-leave'); await tap;
+assert.deepEqual([asking(), active(), writes()], [false, 'Дім', before]);
+await offline(false); await open('Анна'); await select('2026-06');
+assert.deepEqual([morning(), cloudMonth('u_a', '2026-06').morningShifts, writes()], ['12', '12', before], 'у хмарі й на екрані — старе значення');
+// «+» без мережі: «Залишитись» — форма не відкривається; «Перемкнути» — відкривається, під час створення вдруге не питаємо
+await type('morningShifts', '13'); await offline(true);
+tap = fire(getEl('btn-profile-add'), 'click'); await sleep(40); await answer('btn-ask-stay'); await tap;
+assert.equal(getEl('btn-profile-add').attrs['aria-pressed'], 'false', '«+» не відкрився');
+tap = fire(getEl('btn-profile-add'), 'click'); await sleep(40); await answer('btn-ask-leave'); await tap;
+assert.equal(getEl('btn-profile-add').attrs['aria-pressed'], 'true');
+await click('btn-profile-cancel');                                  // передумали: зміни й далі незбережені
+tap = start('Дім'); await sleep(40); assert.equal(asking(), true, 'після «Скасувати» питаємо знову'); await answer('btn-ask-stay'); await tap;
+tap = fire(getEl('btn-profile-add'), 'click'); await sleep(40); await answer('btn-ask-leave'); await tap;
+getEl('profileName').value = 'Офлайн'; await click('btn-save-profile');
+assert.deepEqual([asking(), active(), writes()], [false, 'Офлайн', before]);
+await offline(false); await open('Анна'); await select('2026-06'); await type('morningShifts', '13');
 // «+» з мережею: спершу збереження, потім форма
 clearToast(); await click('btn-profile-add');
 assert.deepEqual([getEl('btn-profile-add').attrs['aria-pressed'], toast(), cloudMonth('u_a', '2026-06').morningShifts], ['true', dict.uk.toastMonthSaved, '13']);
@@ -115,7 +148,7 @@ const localKeys = () => [...store.keys()].filter(k => k.startsWith('prof_paaaaaa
 assert.deepEqual(localKeys(), []);
 for (const mode of ['fail', 'hang']) {
   fc.mode.server = mode; clearToast(); await click('btn-logout'); await sleep(80);
-  assert.equal(toast(), `${dict.uk.toastLogoutErr}: ${dict.uk.errNetwork}`, mode);
+  assert.equal(toast(), dict.uk.errCloudSilent, mode);
   assert.ok(state().list[0].cloud && fc.auth('p_paaaaaa').currentUser, `${mode}: акаунт лишився`);
   fc.mode.server = 'ok'; window.salaryBack(); await click('btn-cloud');
 }
@@ -123,9 +156,23 @@ for (const mode of ['fail', 'hang']) {
 const realSet = localStorage.setItem;
 localStorage.setItem = (k, v) => { if (k.startsWith('prof_paaaaaa__guest_month_2026-03')) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); realSet(k, v); };
 clearToast(); await click('btn-logout'); localStorage.setItem = realSet;
+const localKeysAfterQuota = localKeys();                          // те, що встигло записатися до переповнення
 assert.equal(toast(), `${dict.uk.toastLogoutErr}: ${dict.uk.errStorage}`); assert.ok(state().list[0].cloud);
-// успішний вихід: усі 20 місяців і налаштування
+// незбережений місяць: спершу «Зберегти місяць»; не вдалось — виходу немає, причина
+window.salaryBack(); await select('2026-04'); await type('morningShifts', '27');
+for (const [mode, reason] of [['denied', dict.uk.errPermission], ['fail', dict.uk.errNetwork], ['hang', dict.uk.errNetwork]]) {
+  await click('btn-cloud'); fc.mode.setDoc = mode; clearToast(); await click('btn-logout'); await sleep(120);
+  assert.equal(toast(), dict.uk.toastLogoutBlocked.replace('{reason}', reason), mode);
+  assert.deepEqual([asking(), !!state().list[0].cloud, !!fc.auth('p_paaaaaa').currentUser, morning()], [false, true, true, '27'], mode);
+  assert.deepEqual(localKeys(), localKeysAfterQuota, `${mode}: копіювання не починалось`);
+  window.salaryBack(); fc.mode.setDoc = 'ok';
+}
+await click('btn-cloud'); await click('btn-sync-down');           // відновлюємо стан «синхронізовано», щоб кнопка була активна…
+await type('morningShifts', '27'); window.salaryBack(); await click('btn-cloud');   // …і знову є незбережена зміна
+before = writes();
+// успішний вихід: спершу запис місяця, потім копія всіх 20 місяців і налаштувань
 await click('btn-logout');
+assert.equal(writes(), before + 1); assert.equal(cloudMonth('u_a', '2026-04').morningShifts, '27', 'незбережений місяць записано перед виходом');
 assert.equal(state().list[0].cloud, undefined); assert.equal(fc.auth('p_paaaaaa').currentUser, null);
 for (const id of ids) assert.equal(JSON.parse(store.get(`prof_paaaaaa__guest_month_${id}`)).morningShifts, cloudMonth('u_a', id).morningShifts, id);
 assert.equal(localKeys().filter(k => k.includes('guest_month_')).length, 20, 'усі місяці, не лише 12');
@@ -163,10 +210,46 @@ assert.deepEqual([JSON.stringify([...fc.docs]), writes()], [cloudBefore, before]
 await offline(false);
 
 // переклади
-for (const k of ['toastMonthSaved', 'toastSwitchBlocked', 'toastDeleteBlocked', 'logoutNeedNet', 'logoutNeedLogin', 'errStorage']) assert.ok(dict.uk[k] && dict.pl[k] && dict.uk[k] !== dict.pl[k], k);
+for (const k of ['toastLogoutBlocked', 'errCloudSilent', 'askUnsaved', 'askStay', 'askLeave', 'toastMonthSaved', 'toastSwitchBlocked', 'toastDeleteBlocked', 'logoutNeedNet', 'logoutNeedLogin', 'errStorage']) assert.ok(dict.uk[k] && dict.pl[k] && dict.uk[k] !== dict.pl[k], k);
 assert.deepEqual([dict.uk.toastMonthSaved, dict.pl.toastMonthSaved], ['Місяць збережено', 'Miesiąc zapisany']);
 assert.equal(dict.uk.logoutNeedNet, 'Для виходу потрібен інтернет, щоб скопіювати всі дані на телефон.');
 assert.equal(dict.pl.logoutNeedNet, 'Do wylogowania potrzebny jest internet, aby skopiować wszystkie dane na telefon.');
 
-process.stdout.write('OK: збереження перед перемиканням і вихід (пігулка, «+», видалення; помилка чи без мережі — без перемикання; вихід лише з мережею, усі місяці з сервера; видалення без мережі)\n');
+assert.deepEqual([dict.uk.askUnsaved, dict.uk.askStay, dict.uk.askLeave, dict.uk.errCloudSilent], ["Не збережено: немає зв'язку", 'Залишитись', 'Перемкнути без збереження', 'Хмара не відповідає, спробуй пізніше']);
+assert.deepEqual([dict.pl.askUnsaved, dict.pl.askStay, dict.pl.askLeave, dict.pl.errCloudSilent], ['Nie zapisano: brak połączenia', 'Zostań', 'Przełącz bez zapisu', 'Chmura nie odpowiada, spróbuj później']);
+
+// ---------- 1. Сервер не відповідає під час підключення: у хмару нічого, локальні дані без змін ----------
+await open('Дім'); await select('2026-06'); await type('morningShifts', '9');
+const snapshot = () => JSON.stringify([...store].filter(([k]) => /^(prof_|guest_month_|user_profile_guest|profiles_v1|cloud_month_|user_profile_)/.test(k)).sort());
+const dom = () => state().list.find(p => p.name === 'Дім');
+const signInHome = async email => {
+  getEl('email').value = email; getEl('password').value = 'secret-1';
+  await getEl('loginForm').handlers.submit[0]({ preventDefault() {} }); await sleep(120);
+};
+// акаунт u_c порожній, акаунт u_a має місяці; getDocs без сервера віддав би порожній кеш
+for (const [email, serverMode] of [['c@x.pl', 'fail'], ['c@x.pl', 'hang'], ['a2@x.pl', 'fail']]) {
+  await click('btn-cloud');
+  const local = snapshot(), cloud = JSON.stringify([...fc.docs]), n = writes();
+  fc.mode.server = serverMode; fc.mode.getDocs = 'empty'; clearToast();
+  await signInHome(email); await sleep(80);
+  assert.equal(toast(), dict.uk.errCloudSilent, `${email} ${serverMode}`);
+  assert.deepEqual([writes(), JSON.stringify([...fc.docs]), snapshot(), dom().cloud, fc.auth('p_default').currentUser], [n, cloud, local, undefined, null], `${email} ${serverMode}: нічого не змінено`);
+  fc.mode.server = 'ok'; fc.mode.getDocs = 'ok'; window.salaryBack(); await sleep(40);
+}
+// вибір «додати / лише хмарні»: сервер перестав відповідати, поки вибирали
+putCloud('u_c', '2026-05', month(2));
+for (const button of ['btn-merge-add', 'btn-merge-cloud']) {
+  await click('btn-cloud'); await signInHome('c@x.pl');
+  assert.equal(hidden('merge-container'), false, 'вибір показано');
+  const local = snapshot(), cloud = JSON.stringify([...fc.docs]), n = writes();
+  fc.mode.server = 'fail'; fc.mode.getDocs = 'empty'; clearToast(); await click(button);
+  assert.equal(toast(), dict.uk.errCloudSilent, button);
+  assert.deepEqual([writes(), JSON.stringify([...fc.docs]), snapshot(), dom().cloud, fc.auth('p_default').currentUser], [n, cloud, local, undefined, null], `${button}: нічого не змінено`);
+  fc.mode.server = 'ok'; fc.mode.getDocs = 'ok'; window.salaryBack(); await sleep(40);
+}
+// місяць з'явився в акаунті, поки вибирали, — «додати» його не перезаписує
+await click('btn-cloud'); await signInHome('c@x.pl'); putCloud('u_c', '2026-06', month(25)); await click('btn-merge-add');
+assert.deepEqual([dom().cloud.uid, cloudMonth('u_c', '2026-06').morningShifts, cloudMonth('u_c', '2026-05').morningShifts], ['u_c', '25', '2']);
+
+process.stdout.write('OK: збереження перед перемиканням і вихід (пігулка, «+», видалення; помилка — без перемикання, без зв’язку — «Залишитись» / «Перемкнути без збереження»; вихід зберігає місяць і копіює все з сервера; сервер мовчить — жодного запису)\n');
 process.exit(0);

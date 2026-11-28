@@ -55,7 +55,7 @@ if (existsSync(activityPath)) {
   const activity = readFileSync(activityPath, 'utf8');
   assert.ok(/salaryBack/.test(activity) && /OnBackPressedCallback/.test(activity), 'MainActivity передає «Назад» сторінці');
 }
-assert.ok(/window\.salaryBack = \(\) => closeCloudSheet\(\)/.test(app), 'salaryBack закриває панель хмари');
+assert.ok(/window\.salaryBack = \(\) => answerAsk\(false\) \|\| closeCloudSheet\(\)/.test(app), 'salaryBack закриває вікно «Не збережено» (як «Залишитись») або панель хмари');
 
 // ---------- 2. Компактний масштаб (CSS) ----------
 const rule = sel => (css.match(new RegExp(`(?:^|})\\s*${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\{([^}]*)\\}`, 'm')) || [])[1] || '';
