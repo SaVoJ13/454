@@ -4,7 +4,8 @@
 export function fakeCloud({ accounts = {} } = {}) {
   const docs = new Map(), apps = new Map(), users = new Map(Object.entries(accounts));
   const calls = { signIn: [], signUp: [], signOut: [], setDoc: [], reset: [] };
-  const mode = { getDoc: 'ok', getDocs: 'ok', setDoc: 'ok', auth: null, reset: 'ok', signOut: 'ok' };
+  // server: чи відповідає сам сервер на getDocFromServer / getDocsFromServer (вони не беруть нічого з кешу SDK)
+  const mode = { getDoc: 'ok', getDocs: 'ok', setDoc: 'ok', server: 'ok', auth: null, reset: 'ok', signOut: 'ok' };
   const fail = code => Object.assign(new Error(code), { code });
 
   const app = (name = '[DEFAULT]') => {
@@ -32,6 +33,12 @@ export function fakeCloud({ accounts = {} } = {}) {
     if (app(ref.appName).auth.currentUser?.uid !== uid) throw fail('permission-denied');
   };
   const refOf = (db, p) => ({ appName: db.appName, path: p.join('/') });
+
+  const fromServer = read => async ref => {
+    if (mode.server === 'hang') return new Promise(() => {});
+    if (mode.server !== 'ok') throw fail('unavailable');
+    return read(ref);
+  };
 
   const stub = {
     instance: app,
@@ -68,5 +75,7 @@ export function fakeCloud({ accounts = {} } = {}) {
       return { forEach(cb) { for (const [p, d] of docs) if (p.startsWith(ref.path + '/')) cb({ id: p.slice(ref.path.length + 1), data: () => d }); } };
     }
   };
+  stub.getDocFromServer = fromServer(stub.getDoc);
+  stub.getDocsFromServer = fromServer(stub.getDocs);
   return { stub, docs, calls, mode, app, emit, auth: name => app(name).auth };
 }

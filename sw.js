@@ -18,6 +18,10 @@ const CORE = [
   './js/profiles.js',
   './js/i18n.js',
   './js/firebase.js',
+  './js/fb-app.js',
+  './js/fb-auth.js',
+  './js/fb-firestore.js',
+  './js/credentials.js',
   './js/utils.js',
   './js/monthcache.js',
   './js/pit.js',
@@ -44,19 +48,17 @@ self.addEventListener('activate', e => {
   );
 });
 
-/* Stale-while-revalidate для власних файлів і Firebase JS з gstatic;
+/* Stale-while-revalidate лише для власних файлів (Firebase SDK теж свій: js/fb-*.js);
    запити до Firestore/Auth API не чіпаємо. */
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  const sameOrigin = url.origin === self.location.origin;
-  const firebaseCdn = url.hostname === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/');
-  if (!sameOrigin && !firebaseCdn) return;
+  if (url.origin !== self.location.origin) return;
 
   e.respondWith(
     caches.open(CACHE).then(async cache => {
-      const cached = await cache.match(req, { ignoreSearch: sameOrigin });
+      const cached = await cache.match(req, { ignoreSearch: true });
       const network = fetch(req)
         .then(res => { if (res && res.ok) cache.put(req, res.clone()); return res; })
         .catch(() => null);

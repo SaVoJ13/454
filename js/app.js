@@ -8,6 +8,7 @@ import { readKnownEmails, rememberEmail, forgetEmail, normalizeEmail } from './e
 import { saveMonthCache, loadMonthCache, clearMonthCache, listMonthCache } from './monthcache.js';
 import { pitBaseOf, pitExtra, yearToDate } from './pit.js';
 import { collectPeriodStats, readGuestRecords, availableYears, normalizePeriod } from './stats.js';
+import { credentialsAvailable, getSavedLogin, offerSaveLogin } from './credentials.js';
 import { drawIncomeChart, drawMixChart, drawMixLegend } from './charts.js';
 import { ensureProfiles, activeProfile, displayName, profileStorage, createProfile, renameProfile, deleteProfile, setActiveProfile, checkName, isFirstRun, DEFAULT_ID, DEFAULT_APP, appNameFor, setProfileCloud, createCloudProfile } from './profiles.js';
 
@@ -16,13 +17,13 @@ const TEST = globalThis.__salaryTest || {};
 const SAVE_TIMEOUT_MS = () => TEST.saveTimeoutMs ?? 15000;
 
 /* ХМАРА (Firebase) — опційна й не блокує старт.
-   Спершу застосунок показує дані з пристрою (працює офлайн), Firebase підвантажується у фоні (initCloud). Якщо CDN
-   недоступний, спроба повторюється при події online або при натисканні «Увійти» / «Створити акаунт».
+   Спершу застосунок показує дані з пристрою (працює офлайн), Firebase (вбудований, js/fb-*.js) підвантажується у фоні
+   (initCloud). Якщо модуль не завантажився, спроба повторюється при події online або при «Увійти» / «Створити акаунт».
    Кожен підключений профіль (profiles_v1, поле cloud) має власний екземпляр Firebase (cloudApi.instance(appName)) зі своєю
    сесією; перемикання профілів нічого не підписує й пароля не питає. */
 let cloudApi = null;                 // модуль js/firebase.js після завантаження
 let signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail;
-let doc, setDoc, getDoc, collection, getDocs;
+let doc, setDoc, getDoc, collection, getDocs, getDocFromServer, getDocsFromServer;
 let cloudPromise = null;
 const subscribed = new Set();        // appName, на чиї зміни сесії вже підписані
 const knownSessions = new Set();     // appName, для яких Firebase уже повідомив стан сесії (є вхід чи ні)
@@ -40,7 +41,7 @@ function initCloud() {
   cloudPromise = withTimeout(TEST.cloudLoader ? TEST.cloudLoader() : import('./firebase.js'), 15000)
     .then(m => {
       ({ signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail,
-         doc, setDoc, getDoc, collection, getDocs } = m);
+         doc, setDoc, getDoc, collection, getDocs, getDocFromServer, getDocsFromServer } = m);
       cloudApi = m;
       subscribe(DEFAULT_APP);                         // наявний вхід версій до 1.21.0 переноситься в окремий профіль
       profiles.list.forEach(p => { if (p.cloud) subscribe(p.cloud.appName); });
@@ -153,7 +154,7 @@ async function loadProfile() {
   if (c) {
     const key = accountProfileKey(c.uid);
     const fromCopy = () => { const saved = parseSettings(localStorage.getItem(key)); if (saved) next = { ...next, ...saved }; return saved; };
-    if (liveUser(c)) {
+    if (liveUser(c) && navigator.onLine !== false) {      // без мережі Firestore відповідає не одразу — беремо копію
       try {
         const snap = await getDoc(accountProfileRef(c));
         if (gen !== profileGen) return;
@@ -516,8 +517,9 @@ async function sourceRecords({ cached = [] } = {}) {
   return records;
 }
 
-async function readCloudMonths(c) {
-  const snaps = await getDocs(collection(dbOf(c), "users", c.uid, "months"));
+/* read = getDocsFromServer — коли потрібні саме всі дані з сервера (getDocs без зв'язку може віддати неповний кеш SDK). */
+async function readCloudMonths(c, read = getDocs) {
+  const snaps = await read(collection(dbOf(c), "users", c.uid, "months"));
   const docs = []; snaps.forEach(docSnap => docs.push({ id: docSnap.id, data: docSnap.data() }));
   return docs;
 }
@@ -525,7 +527,7 @@ async function readCloudMonths(c) {
 async function getCachedMonths() {
   if (monthsCollectionCache) return monthsCollectionCache;
   const c = activeCloud(), gen = profileGen;
-  if (!liveUser(c)) return [];
+  if (!liveUser(c) || navigator.onLine === false) return [];   // без мережі порожню відповідь кешу SDK не запам'ятовуємо
   try {
     const docs = await readCloudMonths(c);
     if (gen !== profileGen) return [];
@@ -574,38 +576,64 @@ function fillFrom(d) {
   if (hasBonusTotal(d)) setBonusForm(d.bonusTotalPct); else openLegacyBonus(d);
 }
 
-async function handleSyncUp() {
-  const c = activeCloud();
-  if (!c) return;
+/* НЕЗБЕРЕЖЕНІ ЗМІНИ МІСЯЦЯ підключеного профілю (локальний зберігається одразу). editRev росте від кожної зміни поля
+   місяця користувачем; завантаження полів (clearInputs) і вибір іншого місяця відкидають зміни. */
+let editRev = 0, savedRev = 0;
+const markMonthEdited = () => { editRev++; };
+function discardMonthEdits() { savedRev = editRev; }
+const monthDirty = () => !!activeCloud() && editRev !== savedRev;
+
+/* Запис місяця в хмару — для кнопки «Зберегти місяць» і для збереження перед перемиканням профілю.
+   → { ok: true, c, monthVal, data } або { ok: false, message (для кнопки), reason (для «не перемкнуто») }. */
+async function saveMonth() {
+  const t = dict[currentLang], c = activeCloud();
+  const failed = (message, reason = message) => ({ ok: false, message, reason });
   const monthVal = document.getElementById('monthSelect').value;
-  if (!monthVal) return showToast(dict[currentLang].toastSelectMonth);
-  if (navigator.onLine === false) { markSync(false, c.uid); return showToast(dict[currentLang].toastSaveOffline); }   // setDoc без мережі висить без відповіді
+  if (!monthVal) return failed(t.toastSelectMonth);
+  if (navigator.onLine === false) { markSync(false, c.uid); return failed(t.toastSaveOffline, t.errNetwork); }   // setDoc без мережі висить без відповіді
   if (!liveUser(c)) {
-    if (sessionExpired(c)) return showToast(dict[currentLang].cloudExpired.replace('{email}', c.email).replace('{name}', profileLabel(activeProfile(profiles))));
-    markSync(false, c.uid); return showToast(dict[currentLang].toastSaveOffline);
+    if (sessionExpired(c)) return failed(t.cloudExpired.replace('{email}', c.email).replace('{name}', profileLabel(activeProfile(profiles))));
+    markSync(false, c.uid); return failed(t.toastSaveOffline, t.errNetwork);
   }
-  if (loadedUid !== c.uid) return showToast(dict[currentLang].toastStillLoading);
+  if (loadedUid !== c.uid) return failed(t.toastStillLoading);
   const saveBtns = document.querySelectorAll('[data-sync-up]');
   saveBtns.forEach(b => { b.disabled = true; });
-  const data = collectMonthData({ updatedAt: new Date().toISOString() });
+  const rev = editRev, data = collectMonthData({ updatedAt: new Date().toISOString() });
   try {
     await withTimeout(setDoc(doc(dbOf(c), "users", c.uid, "months", monthVal), data, { merge: true }), SAVE_TIMEOUT_MS());
     const kept = keptLegacyBonusFields(loadMonthCache(localStorage, c.uid, monthVal)?.data);   // у хмарі їх лишає merge
     saveMonthCache(localStorage, c.uid, monthVal, { ...kept, ...data });
-    showToast(dict[currentLang].toastSaveCloud);
-    if (cloudUid() !== c.uid) return;                  // поки зберігали, відкрили інший профіль
-    if (legacyBonus && document.getElementById('monthSelect').value === monthVal) { setBonusForm(data.bonusTotalPct); calculateSalary(); }
-    monthsCollectionCache = null; markSync(true, c.uid);
-    const next = await withTimeout(savedCloudMonth(c.uid, shiftMonthId(monthVal, -1)), SAVE_TIMEOUT_MS()).catch(() => null);
-    if (cloudUid() !== c.uid) return;
-    if (takeNextCarryInWarning(monthVal, data, next)) showToast(dict[currentLang].toastSaveCloud + '\n' + dict[currentLang].toastNextCarryIn, 8000);
-    await updateL4Cache(monthVal);
+    savedRev = Math.max(savedRev, rev);                // змінене під час запису лишається незбереженим
+    if (cloudUid() === c.uid) {                        // поки зберігали, не відкрили інший профіль
+      if (legacyBonus && document.getElementById('monthSelect').value === monthVal) { setBonusForm(data.bonusTotalPct); calculateSalary(); }
+      monthsCollectionCache = null; markSync(true, c.uid);
+    }
+    return { ok: true, c, monthVal, data };
   } catch (error) {
     // таймаут = немає зв'язку з хмарою (запис міг бути в черзі Firestore, повторне збереження безпечне: merge)
     markSync(false, c.uid);
-    showToast(error && error.message === 'timeout' ? dict[currentLang].toastSaveOffline : dict[currentLang].toastSaveErr + authMsg(error));
+    const timedOut = error && error.message === 'timeout';
+    return timedOut ? failed(t.toastSaveOffline, t.errNetwork) : failed(t.toastSaveErr + authMsg(error), authMsg(error));
   }
   finally { saveBtns.forEach(b => { b.disabled = false; }); }
+}
+
+/* Після запису: наступний місяць уже збережений без «+6 год» → підказка (разом із повідомленням про збереження).
+   → false, якщо поки читали, відкрили інший профіль. */
+async function warnCloudNextCarryIn({ c, monthVal, data }, savedText) {
+  if (cloudUid() !== c.uid) return false;
+  const next = await withTimeout(savedCloudMonth(c.uid, shiftMonthId(monthVal, -1)), SAVE_TIMEOUT_MS()).catch(() => null);
+  if (cloudUid() !== c.uid) return false;
+  if (takeNextCarryInWarning(monthVal, data, next)) showToast(savedText + '\n' + dict[currentLang].toastNextCarryIn, 8000);
+  return true;
+}
+
+async function handleSyncUp() {
+  if (!activeCloud()) return;
+  const saved = await saveMonth();
+  if (!saved.ok) return showToast(saved.message);
+  showToast(dict[currentLang].toastSaveCloud);
+  if (await warnCloudNextCarryIn(saved, dict[currentLang].toastSaveCloud)) await updateL4Cache(saved.monthVal);
 }
 
 document.querySelectorAll('[data-sync-up]').forEach(b => b.addEventListener('click', handleSyncUp));
@@ -616,7 +644,7 @@ document.querySelectorAll('[data-sync-up]').forEach(b => b.addEventListener('cli
    коли сесію треба відновити). На першому запуску вхід створює профіль цього акаунта. */
 let pending = null;              // підключення, що чекає вибору «місяці з телефону / лише хмарні»
 
-async function authenticate(register) {
+async function authenticate(register, { fromSaved = false } = {}) {
   if (busyApp) return;
   if (!(await initCloud())) return showToast(dict[currentLang].toastOffline);
   const email = document.getElementById('email').value, password = document.getElementById('password');
@@ -636,6 +664,8 @@ async function authenticate(register) {
       await signOut(auth);
       return showToast(dict[currentLang].errWrongAccount.replace('{email}', existing.email), 6000);
     }
+    // Пароль, введений вручну, пропонуємо зберегти в менеджері паролів Android; взятий звідти — ні. Відповіді не чекаємо.
+    if (!fromSaved) offerSaveLogin(user.email || normalizeEmail(email), password.value);
     if (register) showToast(dict[currentLang].toastRegOk);
     password.value = '';
     if (existing) { busyApp = null; await showActiveProfile(); return; }
@@ -647,6 +677,27 @@ async function authenticate(register) {
     if (!pending) busyApp = null;
   }
 }
+
+/* «Увійти зі збереженим паролем» (лише Android-застосунок, js/credentials.js): запис вибирають у вікні системи, далі —
+   звичайний вхід із тими самими перевірками. Пароль після спроби в полі не лишається; скасування — без повідомлень. */
+let pickingLogin = false;
+async function loginWithSaved() {
+  if (busyApp || pickingLogin) return;
+  const gen = profileGen;
+  pickingLogin = true;
+  try {
+    const saved = await getSavedLogin();
+    if (gen !== profileGen || !sheetOpen || authMode !== 'login' || saved.cancelled) return;   // поки вибирали, екран змінився
+    if (saved.none) return showToast(dict[currentLang].toastNoSavedPwd);
+    if (saved.error) return showToast(dict[currentLang].toastSavedPwdErr);
+    const password = document.getElementById('password');
+    document.getElementById('email').value = saved.id; password.value = saved.password;
+    showPassword(false); renderKnownEmails();
+    await authenticate(false, { fromSaved: true });
+    password.value = '';
+  } finally { pickingLogin = false; }
+}
+document.getElementById('btn-saved-login').addEventListener('click', loginWithSaved);
 
 /* Налаштування локального профілю, які отримає акаунт. */
 function localSettings(profileId, first) {
@@ -748,6 +799,7 @@ function renderAuthMode() {
   document.getElementById('btn-login').classList.toggle('hidden', reg);
   document.getElementById('btn-register').classList.toggle('hidden', !reg);
   document.getElementById('btn-reset-password').classList.toggle('hidden', reg);
+  document.getElementById('btn-saved-login').classList.toggle('hidden', reg || !credentialsAvailable());
 }
 const setAuthMode = mode => { authMode = mode; renderAuthMode(); };
 document.getElementById('authModeLogin').addEventListener('click', () => setAuthMode('login'));
@@ -825,23 +877,18 @@ document.getElementById('btn-reset-password').addEventListener('click', async ()
   } finally { btn.disabled = false; }
 });
 
-/* ВИХІД З АКАУНТА (активний профіль підключений). Спершу місяці й налаштування акаунта копіюються в сховище цього
-   профілю (з хмари, а без мережі — з копій monthcache; місяць, що є локально, замінюється хмарним), далі signOut лише
-   його екземпляра, і профіль стає локальним. Інші профілі лишаються в своїх акаунтах; хмара не змінюється. */
+/* ВИХІД З АКАУНТА (активний профіль підключений) — лише з мережею й чинним сеансом. Спершу ВСІ місяці й налаштування
+   акаунта копіюються з сервера в сховище цього профілю (місяць, що є локально, замінюється хмарним); не вдалось — виходу
+   немає. Далі signOut лише його екземпляра, і профіль стає локальним. Інші профілі лишаються в своїх акаунтах; хмара не
+   змінюється. */
 async function copyAccountToProfile(profileId, c) {
-  const months = {};
-  for (const id of listMonthCache(localStorage, c.uid)) { const copy = loadMonthCache(localStorage, c.uid, id); if (copy) months[id] = copy.data; }
-  let settings = parseSettings(localStorage.getItem(accountProfileKey(c.uid)));
-  if (navigator.onLine !== false && liveUser(c)) {
-    try { (await withTimeout(readCloudMonths(c), SAVE_TIMEOUT_MS())).forEach(d => { months[d.id] = d.data; }); } catch (e) { /* лишаються копії */ }
-    try {
-      const snap = await withTimeout(getDoc(accountProfileRef(c)), SAVE_TIMEOUT_MS());
-      if (snap.exists()) settings = snap.data();
-    } catch (e) { /* лишається копія */ }
-  }
+  const months = await withTimeout(readCloudMonths(c, getDocsFromServer), SAVE_TIMEOUT_MS());
+  const snap = await withTimeout(getDocFromServer(accountProfileRef(c)), SAVE_TIMEOUT_MS());
+  // налаштувань у хмарі немає — ті, з якими профіль працював на цьому телефоні
+  let settings = snap.exists() ? snap.data() : parseSettings(localStorage.getItem(accountProfileKey(c.uid)));
   if (!settings && profiles.active === profileId) settings = userProfile;
   const store = profileStorage(localStorage, profileId);
-  for (const [id, data] of Object.entries(months)) if (/^\d{4}-\d{2}$/.test(id)) store.setItem(guestMonthKey(id), JSON.stringify(data));
+  for (const { id, data } of months) if (/^\d{4}-\d{2}$/.test(id)) store.setItem(guestMonthKey(id), JSON.stringify(data));
   if (settings) store.setItem(GUEST_PROFILE_KEY, JSON.stringify({ ...DEFAULT_PROFILE(), ...settings, extraDeduction: deductionOf(settings) }));
 }
 
@@ -851,20 +898,33 @@ function forgetAccountCopies(uid) {
   clearMonthCache(localStorage, uid);
 }
 
+/* Причина невдалого виходу — словами. */
+function logoutReason(e) {
+  if (e && e.message === 'timeout') return dict[currentLang].errNetwork;
+  if (e && e.name === 'QuotaExceededError') return dict[currentLang].errStorage;
+  return authMsg(e);
+}
+let loggingOut = false;                  // триває копіювання перед виходом: кнопки неактивні
 async function disconnectProfile() {
   const profile = activeProfile(profiles), c = profile.cloud;
   if (!c || busyApp) return;
-  if (!(await initCloud())) return showToast(dict[currentLang].toastOffline);
-  busyApp = c.appName;
+  const refuse = reason => showToast(`${dict[currentLang].toastLogoutErr}: ${reason}`, 6000);
+  if (navigator.onLine === false) return refuse(dict[currentLang].logoutNeedNet);
+  if (!(await initCloud())) return refuse(dict[currentLang].errNetwork);
+  subscribe(c.appName);
+  if (!liveUser(c)) return refuse(sessionExpired(c) ? dict[currentLang].logoutNeedLogin : dict[currentLang].logoutConnecting);   // сеанс ще відновлюється
+  busyApp = c.appName; loggingOut = true; renderCloud();
   try {
-    subscribe(c.appName);
-    await copyAccountToProfile(profile.id, c);          // не вдалось записати копію — з акаунта не виходимо
+    await copyAccountToProfile(profile.id, c);          // не вдалось скопіювати все — з акаунта не виходимо
     await signOut(cloudApi.instance(c.appName).auth);
     const r = setProfileCloud(localStorage, profile.id, null);
     if (r.ok) profiles = r.state;
     forgetAccountCopies(c.uid);
-  } catch (e) { return showToast(dict[currentLang].toastLogoutErr); }
-  finally { busyApp = null; }
+  } catch (e) {
+    if (e && (e.message === 'timeout' || e.code === 'unavailable')) markSync(false, c.uid);
+    return refuse(logoutReason(e));
+  }
+  finally { busyApp = null; loggingOut = false; renderCloud(); }
   await showActiveProfile();
 }
 document.getElementById('btn-logout').addEventListener('click', disconnectProfile);
@@ -977,6 +1037,7 @@ async function loadLocalData() {
 }
 
 function clearInputs() {
+  discardMonthEdits();                                   // поля замінюються даними іншого завантаження
   closeUrlopHint();
   document.querySelectorAll('input[type=number]').forEach(el => {
     if(el.id !== 'scheduleDays' && el.id !== 'profBaseSalary' && el.id !== 'baseSalary') el.value = '';
@@ -1260,6 +1321,7 @@ appBody.addEventListener('focusout', e => {
 appBody.addEventListener('input', e => {
   const id = e.target.id;
   if (id === 'monthSelect' || !isMonthField(e.target)) return;
+  markMonthEdited();
   leaveLegacyBonus(id);
   if (SCHED_IDS.includes(id)) syncSchedule();
   calculateSalary(); saveLocalGuestData();
@@ -1272,9 +1334,11 @@ appBody.addEventListener('input', e => {
 appBody.addEventListener('change', e => {
   const id = e.target.id;
   if (id === 'monthSelect') {
+    discardMonthEdits();                                 // незбережене в попередньому місяці відкинуто
     document.getElementById('scheduleDays').value = stateDaysFor(e.target.value);
     if (activeCloud()) loadCloudData(); else return loadLocalData();
   } else if (isMonthField(e.target)) {
+    markMonthEdited();
     leaveLegacyBonus(id);
     calculateSalary(); saveLocalGuestData();
   }
@@ -1285,6 +1349,7 @@ function toggleCarry(id) {
   if (document.getElementById(id).disabled) return;
   setSwitch(id, !switchOn(id));
   if (id === 'nightCarryIn') document.getElementById('nightCarryInHint').classList.add('hidden');   // далі це вибір користувача
+  markMonthEdited();
   leaveLegacyBonus(id);
   calculateSalary(); saveLocalGuestData();
   if (id === 'nightCarryOut' && !activeCloud()) warnGuestNextCarryIn();
@@ -1376,8 +1441,9 @@ function showProfileNameError(error) {
 }
 
 /* «+»: та сама форма з порожньою назвою й налаштуваннями нового профілю. */
-function openAddProfile() {
-  if (firstRun) return;
+async function openAddProfile() {
+  if (firstRun || leaving) return;
+  if (monthDirty() && !(await saveBeforeLeaving())) return;
   profileEdit = { kind: 'add' }; profileDeleteId = null;
   const input = document.getElementById('profileName');
   input.value = '';
@@ -1408,13 +1474,39 @@ async function applyProfiles(state, { force = false } = {}) {
   await showActiveProfile();
 }
 
+/* ЗБЕРЕЖЕННЯ ПЕРЕД ПЕРЕМИКАННЯМ (пігулка, «+», видалення): незбережений місяць підключеного профілю записується так
+   само, як кнопкою «Зберегти місяць». Не вдалось (і без мережі теж) — false: профіль лишається, показано причину.
+   Поки триває запис, інші перемикання не приймаються. */
+let leaving = false;
+async function saveBeforeLeaving(blockedKey = 'toastSwitchBlocked') {
+  const from = profiles.active;
+  leaving = true;
+  try {
+    let saved = null;
+    while (monthDirty() && profiles.active === from) {          // змінили ще раз, поки писали, — записуємо знову
+      saved = await saveMonth();
+      if (!saved.ok) { showToast(dict[currentLang][blockedKey].replace('{reason}', saved.reason), 8000); return false; }
+    }
+    if (profiles.active !== from) return false;                  // профіль тим часом змінився без нас
+    if (saved) {
+      showToast(dict[currentLang].toastMonthSaved);
+      await warnCloudNextCarryIn(saved, dict[currentLang].toastMonthSaved);
+    }
+    return profiles.active === from;
+  } finally { leaving = false; }
+}
+
 async function switchProfile(id) {
+  if (leaving) return;
+  if (monthDirty() && !(await saveBeforeLeaving())) return;
   const r = setActiveProfile(localStorage, id);
   if (r.ok) await applyProfiles(r.state);
 }
 
 /* «+» → «Зберегти»: новий профіль з налаштуваннями з форми, одразу активний. */
 async function createAnotherProfile(nameText, settings) {
+  if (leaving) return;
+  if (monthDirty() && !(await saveBeforeLeaving())) return;   // місяць могли змінити, поки заповнювали форму
   const r = createProfile(localStorage, nameText);
   if (!r.ok) return showProfileNameError(r.error);
   profileStorage(localStorage, r.id).setItem(GUEST_PROFILE_KEY, JSON.stringify(settings));
@@ -1455,8 +1547,12 @@ function setFirstRun(on) {
 async function confirmDeleteProfile() {
   const id = profileDeleteId;
   const target = profiles.list.find(p => p.id === id);
-  if (!target || profiles.list.length <= 1 || busyApp) return;
+  if (!target || profiles.list.length <= 1 || busyApp || leaving) return;
   const c = target.cloud;
+  // Є куди зберегти (мережа й сеанс) — спершу зберігаємо місяць; інакше профіль видаляється, як і раніше.
+  if (monthDirty() && id === profiles.active && navigator.onLine !== false && liveUser(c)) {
+    if (!(await saveBeforeLeaving('toastDeleteBlocked')) || busyApp) return;
+  }
   if (c) {
     if (!(await initCloud())) return showToast(dict[currentLang].toastOffline);
     busyApp = c.appName;
@@ -1504,6 +1600,7 @@ function openCloudSheet() {
   document.getElementById('btn-cloud').setAttribute('aria-expanded', 'true');
   for (const id of ['appHeader', 'appMain']) document.getElementById(id).inert = true;
   renderCloud();
+  if (activeCloud() && syncState === 'error' && navigator.onLine !== false) probeCloud();   // хмара могла вже ожити
   if (globalThis.history && history.pushState) { try { history.pushState({ cloudSheet: true }, ''); } catch (e) { /* без історії: хрестик і затемнення */ } }
   focusEl(document.getElementById('btn-cloud-close'));
 }
@@ -1564,6 +1661,16 @@ function renderCloud() {
     ? t.cloudExpired.replace('{email}', c.email).replace('{name}', name)
     : firstRun ? t.cloudOutText : t.cloudConnectText.replace('{name}', name);
   document.getElementById('btn-detach').classList.toggle('hidden', !expired);
+  // Вихід копіює всі дані з хмари, тож без мережі чи відповіді хмари неможливий (disconnectProfile). Завершений сеанс —
+  // не «немає відповіді»: кнопка активна, а дотик пояснює, що треба увійти ще раз.
+  const offline = navigator.onLine === false;
+  const noLogout = view === 'sync' && (offline || syncState === 'error');
+  const noDetach = !!expired && offline;
+  document.getElementById('btn-logout').disabled = noLogout || loggingOut;
+  document.getElementById('btn-detach').disabled = noDetach || loggingOut;
+  document.getElementById('logoutOfflineHint').classList.toggle('hidden', !noLogout);
+  document.getElementById('detachOfflineHint').classList.toggle('hidden', !noDetach);
+  document.getElementById('logoutNote').classList.toggle('hidden', noLogout);
   document.getElementById('user-email-display').innerText = c ? c.email : '';
   document.getElementById('cloudMergeText').textContent = pending
     ? t.mergeText.replace('{N}', pending.remoteIds.size).replace('{M}', Object.keys(pending.local).length) : '';
@@ -1585,7 +1692,7 @@ window.addEventListener('online', () => { renderCloud(); if (activeCloud() && sy
 async function probeCloud() {
   const c = activeCloud();
   if (!liveUser(c)) return;
-  try { await withTimeout(readCloudMonths(c), SAVE_TIMEOUT_MS()); markSync(true, c.uid); }
+  try { await withTimeout(readCloudMonths(c, getDocsFromServer), SAVE_TIMEOUT_MS()); markSync(true, c.uid); }
   catch (e) { markSync(false, c.uid); }
 }
 

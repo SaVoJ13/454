@@ -53,6 +53,11 @@ for (const mk of m.icons.filter(i => i.purpose === 'maskable')) {
     assert.ok(!readFileSync(join(root, file(mk))).equals(readFileSync(join(root, file(an)))), `${file(mk)} — байт у байт копія ${file(an)}: для maskable потрібна версія з полями`);
 }
 
+// 4c. Прекеш складається лише з наявних файлів (один відсутній — і service worker не встановиться); вбудований SDK у ньому
+for (const [, f] of core.matchAll(/'\.\/([^']+)'/g)) assert.ok(existsSync(join(root, f)), `sw.js CORE: немає файла ${f}`);
+for (const f of ['js/firebase.js', 'js/fb-app.js', 'js/fb-auth.js', 'js/fb-firestore.js', 'js/credentials.js']) assert.ok(core.includes(`'./${f}'`), `sw.js CORE без ${f}`);
+assert.ok(!sw.includes('gstatic.com'), 'sw.js: SDK з інтернету більше не кешується');
+
 // 5. apple-touch-icon існує
 const apple = (html.match(/rel="apple-touch-icon" href="([^"]+)"/) || [])[1];
 assert.ok(apple && existsSync(join(root, apple)), `apple-touch-icon не знайдено: ${apple}`);

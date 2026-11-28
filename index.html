@@ -2,7 +2,7 @@
 <html lang="uk">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com; style-src 'self'; img-src 'self' data:; connect-src 'self' https://*.googleapis.com; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://*.googleapis.com; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f2f4f8">
 <meta name="description" content="Розрахунок зарплати, надгодин та відпускних">
@@ -26,6 +26,7 @@
 <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/></symbol>
 <symbol id="i-cloud-ok" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/><path d="M9 14.5l2.2 2.2 4-4"/></symbol>
 <symbol id="i-cloud-off" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/><path d="M4 4l16 16"/></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4.5"/><path d="M11.2 11.8 20 3M16 7l3 3M13.5 9.5l2 2"/></symbol>
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
 <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
@@ -229,6 +230,7 @@
 <h2 class="sheet-title" id="cloudOutTitle" data-i18n="cloudOutTitle">Зберігати в хмарі</h2>
 <p class="sheet-text" id="cloudOutText">Увійдіть, щоб зберігати дані в хмарі й бачити їх на інших пристроях і на сайті.</p>
 <div class="segmented wide" role="group" data-i18n-aria="ariaAuthMode" aria-label="Вхід або реєстрація"><button type="button" id="authModeLogin" aria-pressed="true" data-i18n="authModeLogin">Вхід</button><button type="button" id="authModeRegister" aria-pressed="false" data-i18n="authModeRegister">Реєстрація</button></div>
+<button type="button" id="btn-saved-login" class="btn with-icon hidden"><svg aria-hidden="true" class="icon"><use href="#i-key"/></svg><span data-i18n="btnSavedLogin">Увійти зі збереженим паролем</span></button>
 <form id="loginForm" autocomplete="on" novalidate>
 <div class="stack"><label for="email" data-i18n="lblEmail">Email</label><div class="ctl"><input type="email" id="email" name="username" autocomplete="username" placeholder="Email"></div></div>
 <div class="known hidden" id="knownEmails"><p class="card-sub" data-i18n="knownEmailsTitle">Раніше входили:</p><div class="known-list" id="knownEmailsList"></div></div>
@@ -237,6 +239,7 @@
 <button type="button" id="btn-register" class="btn primary hidden" data-i18n="btnCreateAccount">Створити акаунт</button>
 <button type="button" id="btn-reset-password" class="link-btn" data-i18n="btnResetPassword">Забули пароль?</button></form>
 <button type="button" id="btn-detach" class="btn hidden" data-i18n="btnLogoutAccount">Вийти з акаунта</button>
+<p class="sheet-note hidden" id="detachOfflineHint" data-i18n="logoutNeedNet">Для виходу потрібен інтернет, щоб скопіювати всі дані на телефон.</p>
 </div>
 <div id="merge-container" class="hidden">
 <div class="sheet-ico"><svg aria-hidden="true" class="icon"><use href="#i-cloud"/></svg></div>
@@ -255,7 +258,8 @@
 <div class="row"><span data-i18n="cloudState">Стан</span><b class="sync-state" id="cloudSyncState"></b></div></div>
 <button type="button" id="btn-sync-down" class="btn" data-i18n="btnLoadCloud">Завантажити з хмари</button>
 <button type="button" id="btn-logout" class="btn" data-i18n="btnLogoutAccount">Вийти з акаунта</button>
-<p class="sheet-note" data-i18n="cloudLogoutNote">Після виходу дані лишаться на телефоні.</p>
+<p class="sheet-note hidden" id="logoutOfflineHint" data-i18n="logoutNeedNet">Для виходу потрібен інтернет, щоб скопіювати всі дані на телефон.</p>
+<p class="sheet-note" id="logoutNote" data-i18n="cloudLogoutNote">Після виходу дані лишаться на телефоні.</p>
 </div>
 </section>
 
