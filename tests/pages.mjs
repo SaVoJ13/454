@@ -52,6 +52,9 @@ for (const need of [SITE, '30 dni', '30 днів', 'Usunięcie konta / Вида�
 const priv = read('privacy.html');
 for (const need of ['art. 6 ust. 1 lit. b', 'Cloud Firestore', 'https://policies.google.com/privacy', 'https://firebase.google.com/support/privacy', 'PUODO', 'L4', '16 roku życia', '16 років', 'href="delete-account.html#pl"', 'href="delete-account.html#uk"']) assert.ok(priv.includes(need), `privacy.html без: ${need}`);
 
+// посилання «написати листа» підставляє саме ту тему, що названа в тексті
+assert.deepEqual([...del.matchAll(/[?]subject=([^"]+)/g)].map(m => decodeURIComponent(m[1])), Array(2).fill('Usunięcie konta / Видалення акаунта'));
+
 // посилання із застосунку: «Параметри», панель хмари без входу й крок видалення
 const index = read('index.html');
 const between = (from, to) => index.slice(index.indexOf(`id="${from}"`), index.indexOf(`id="${to}"`));
