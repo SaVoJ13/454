@@ -204,8 +204,8 @@ const auth = html.slice(html.indexOf('id="auth-container"'), html.indexOf('id="m
 assert.ok(/<button type="button" role="switch" class="switch" id="healthConsent" aria-checked="false"/.test(auth), 'повзунок згоди вимкнений за замовчуванням');
 assert.ok(auth.indexOf('id="healthConsent"') < auth.indexOf('id="btn-saved-login"') && auth.indexOf('id="healthConsent"') < auth.indexOf('id="btn-login"'), 'згода — над кнопками входу');
 assert.ok(auth.includes('id="linkHealthConsent" href="https://savoj13.github.io/454/privacy.html"'));
-assert.equal(dict.uk.healthConsentText, 'Погоджуюсь на зберігання в хмарі моїх даних, зокрема про лікарняні (L4) і донорство крові. Згоду можна відкликати, відключивши профіль від хмари або видаливши акаунт.');
-assert.equal(dict.pl.healthConsentText, 'Wyrażam zgodę na przechowywanie w chmurze moich danych, w tym o zwolnieniach lekarskich (L4) i oddawaniu krwi. Zgodę można wycofać, odłączając profil od chmury albo usuwając konto.');
+assert.equal(dict.uk.healthConsentText, "Погоджуюсь на зберігання в хмарі моїх даних, зокрема про лікарняні (L4) і донорство крові. Згоду можна відкликати кнопкою «Відкликати згоду на дані про здоров'я» або видаливши акаунт.");
+assert.equal(dict.pl.healthConsentText, 'Wyrażam zgodę na przechowywanie w chmurze moich danych, w tym o zwolnieniach lekarskich (L4) i oddawaniu krwi. Zgodę można wycofać przyciskiem „Wycofaj zgodę na dane o zdrowiu” albo usuwając konto.');
 
 console.log('OK: згода на дані про здоров’я (без неї ні входу, ні запису; healthConsent; наявний профіль — «Погоджуюсь» / «Відключити» з копією; видалення без згоди)');
 process.exit(0);

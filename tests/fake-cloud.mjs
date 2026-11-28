@@ -1,6 +1,7 @@
 /* Фейковий Firebase для тестів app.js (замість js/firebase.js): окремий auth на кожен appName, спільна «хмара» (Map
    шлях → документ) і доступ, як у firestore.rules: users/{uid}/… — лише екземпляру з входом саме цього uid.
    onAuthStateChanged повідомляє поточний стан асинхронно після підписки, як справжній SDK. */
+const DELETE = Symbol('deleteField');             // як deleteField(): з merge прибирає поле
 export function fakeCloud({ accounts = {} } = {}) {
   const docs = new Map(), apps = new Map(), users = new Map(Object.entries(accounts));
   const calls = { signIn: [], signUp: [], signOut: [], setDoc: [], reset: [], reauth: [], deleteDoc: [], deleteUser: [] };
@@ -48,6 +49,7 @@ export function fakeCloud({ accounts = {} } = {}) {
       if (mode.reauth !== 'ok') throw fail(mode.reauth);
       if (cred.password !== mode.password) throw fail('auth/invalid-credential');
     },
+    deleteField: () => DELETE,
     deleteDoc: async ref => {
       calls.deleteDoc.push(ref.path);
       if (mode.deleteDoc === 'hang') return new Promise(() => {});
@@ -86,7 +88,9 @@ export function fakeCloud({ accounts = {} } = {}) {
       if (mode.setDoc === 'hang') return new Promise(() => {});
       if (mode.setDoc !== 'ok') throw fail(mode.setDoc === 'denied' ? 'permission-denied' : 'unavailable');
       allowed(ref);
-      docs.set(ref.path, { ...docs.get(ref.path), ...data });
+      const next = { ...docs.get(ref.path), ...data };
+      for (const key of Object.keys(next)) if (next[key] === DELETE) delete next[key];
+      docs.set(ref.path, next);
     },
     getDocs: async ref => {
       if (mode.getDocs === 'empty') return { forEach() {} };        // як справжній SDK без зв'язку: порожній кеш без помилки

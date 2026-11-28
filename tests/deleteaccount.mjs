@@ -27,8 +27,8 @@ store.set('lang', 'uk');
 store.set('profiles_v1', JSON.stringify({ active: 'paaaaaa', list: [profile('paaaaaa', 'Анна', 'u_a'), profile('pbbbbbb', 'Богдан', 'u_b'), profile('pcccccc', 'Віра', 'u_c')] }));
 store.set('known_emails', JSON.stringify(['a@x.pl', 'b@x.pl', 'c@x.pl']));
 store.set('prof_pbbbbbb__guest_month_2026-01', JSON.stringify(month(1)));
-// 1.23.1: ці акаунти вже мають згоду на дані про здоров'я (tests/consent.mjs)
-for (const uid of ['u_a','u_b','u_c']) store.set(`health_consent_${uid}`, '{"v":"2026-11-28"}');
+// 1.23.2: згода на дані про здоров'я вже є в хмарі (tests/consent.mjs)
+for (const uid of ['u_a','u_b','u_c']) { const p = `users/${uid}/profile/userProfile`; fc.docs.set(p, { ...fc.docs.get(p), healthConsent: { v: '2026-11-28' } }); }
 for (const [id, uid] of [['paaaaaa', 'u_a'], ['pbbbbbb', 'u_b'], ['pcccccc', 'u_c']]) fc.auth(`p_${id}`).currentUser = { uid, email: `${uid.slice(2)}@x.pl` };
 globalThis.__salaryTest = { cloudLoader: async () => fc.stub, saveTimeoutMs: 60, now: new Date(2026, 5, 15, 12).getTime() };
 console.warn = () => {};

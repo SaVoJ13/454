@@ -12,7 +12,7 @@ export {
 } from "./fb-auth.js";
 
 export {
-  doc, setDoc, getDoc, collection, getDocs, getDocFromServer, getDocsFromServer, deleteDoc
+  doc, setDoc, getDoc, collection, getDocs, getDocFromServer, getDocsFromServer, deleteDoc, deleteField
 } from "./fb-firestore.js";
 
 const firebaseConfig = {

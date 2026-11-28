@@ -23,7 +23,7 @@ const SAVE_TIMEOUT_MS = () => TEST.saveTimeoutMs ?? 15000;
    сесією; перемикання профілів нічого не підписує й пароля не питає. */
 let cloudApi = null;                 // модуль js/firebase.js після завантаження
 let signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail;
-let doc, setDoc, getDoc, collection, getDocs, getDocFromServer, getDocsFromServer, deleteDoc;
+let doc, setDoc, getDoc, collection, getDocs, getDocFromServer, getDocsFromServer, deleteDoc, deleteField;
 let reauthenticateWithCredential, EmailAuthProvider, deleteUser;
 let cloudPromise = null;
 const subscribed = new Set();        // appName, на чиї зміни сесії вже підписані
@@ -42,7 +42,7 @@ function initCloud() {
   cloudPromise = withTimeout(TEST.cloudLoader ? TEST.cloudLoader() : import('./firebase.js'), 15000)
     .then(m => {
       ({ signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail,
-         doc, setDoc, getDoc, collection, getDocs, getDocFromServer, getDocsFromServer, deleteDoc,
+         doc, setDoc, getDoc, collection, getDocs, getDocFromServer, getDocsFromServer, deleteDoc, deleteField,
          reauthenticateWithCredential, EmailAuthProvider, deleteUser } = m);
       cloudApi = m;
       subscribe(DEFAULT_APP);                         // наявний вхід версій до 1.21.0 переноситься в окремий профіль
@@ -253,7 +253,7 @@ async function saveProfileForm() {
   let profileCloudFailed = false;
   if (c) {
     if (!liveUser(c)) profileCloudFailed = true;
-    else if (!hasConsent(c.uid) && (await consentState(c)) !== 'yes') {        // без згоди в хмару не пишемо
+    else if ((await consentState(c)) !== 'yes') {                              // без згоди в хмару не пишемо
       profileCloudFailed = true;
       if (consentNeeded(c)) openCloudSheet();
     } else try { await withTimeout(setDoc(accountProfileRef(c), userProfile, { merge: true }), SAVE_TIMEOUT_MS()); } catch (e) { profileCloudFailed = true; }
@@ -609,17 +609,16 @@ async function saveMonth() {
     markSync(false, c.uid); return failed(t.toastSaveOffline, t.errNetwork, true);
   }
   if (loadedUid !== c.uid) return failed(t.toastStillLoading);
-  if (!hasConsent(c.uid)) {
-    const consent = await consentState(c);
-    if (cloudUid() !== c.uid || loadedUid !== c.uid) return failed(t.toastStillLoading);   // поки читали, змінився профіль
-    if (consent === 'no') { openCloudSheet(); return failed(t.toastSaveNoConsent, t.consentReason); }
-    if (consent !== 'yes') { markSync(false, c.uid); return failed(t.toastSaveOffline, t.errNetwork, true); }
-    return saveMonth();                                // місяць у полях міг змінитись — починаємо спочатку
-  }
   const saveBtns = document.querySelectorAll('[data-sync-up]');
   saveBtns.forEach(b => { b.disabled = true; });
-  const rev = editRev, data = collectMonthData({ updatedAt: new Date().toISOString() });
+  let rev, data;
   try {
+    // згоду могли відкликати з іншого пристрою — перед кожним записом питаємо сервер
+    const consent = await consentState(c);
+    if (cloudUid() !== c.uid || loadedUid !== c.uid || document.getElementById('monthSelect').value !== monthVal) return failed(t.toastStillLoading);
+    if (consent === 'no') { openCloudSheet(); return failed(t.toastSaveNoConsent, t.consentReason); }
+    if (consent !== 'yes') { markSync(false, c.uid); return failed(t.toastSaveOffline, t.errNetwork, true); }
+    rev = editRev; data = collectMonthData({ updatedAt: new Date().toISOString() });
     await withTimeout(setDoc(doc(dbOf(c), "users", c.uid, "months", monthVal), data, { merge: true }), SAVE_TIMEOUT_MS());
     const kept = keptLegacyBonusFields(loadMonthCache(localStorage, c.uid, monthVal)?.data);   // у хмарі їх лишає merge
     saveMonthCache(localStorage, c.uid, monthVal, { ...kept, ...data });
@@ -928,7 +927,13 @@ async function copyAccountToProfile(profileId, c) {
   let settings = settingsOf(snap) || parseSettings(localStorage.getItem(accountProfileKey(c.uid)));
   if (!settings && profiles.active === profileId) settings = userProfile;
   const store = profileStorage(localStorage, profileId);
-  for (const { id, data } of months) if (/^\d{4}-\d{2}$/.test(id)) store.setItem(guestMonthKey(id), JSON.stringify(data));
+  for (const { id, data } of months) {
+    if (!/^\d{4}-\d{2}$/.test(id)) continue;
+    // Поля про здоров'я, яких у хмарному записі вже немає (їх видалило відкликання згоди), на телефоні лишаються.
+    const old = parseSettings(store.getItem(guestMonthKey(id))) || {};
+    const kept = Object.fromEntries(HEALTH_FIELDS.filter(f => !(f in data) && f in old).map(f => [f, old[f]]));
+    store.setItem(guestMonthKey(id), JSON.stringify({ ...data, ...kept }));
+  }
   if (settings) store.setItem(GUEST_PROFILE_KEY, JSON.stringify({ ...DEFAULT_PROFILE(), ...settings, extraDeduction: deductionOf(settings) }));
 }
 
@@ -936,6 +941,7 @@ async function copyAccountToProfile(profileId, c) {
 function forgetAccountCopies(uid) {
   localStorage.removeItem(accountProfileKey(uid));
   localStorage.removeItem(consentKey(uid));
+  localStorage.removeItem(revokeKey(uid));
   consentMissing.delete(uid); consentPrompted.delete(uid);
   clearMonthCache(localStorage, uid);
 }
@@ -958,7 +964,7 @@ async function disconnectProfile() {
   // Без згоди в акаунт писати не можна: незбережений місяць потрапляє лише в копію на телефоні.
   let phoneMonth = null;
   if (monthDirty()) {
-    if (!hasConsent(c.uid) && (await consentState(c)) === 'no') phoneMonth = unsavedMonth();
+    if ((await consentState(c)) === 'no') phoneMonth = unsavedMonth();
     else if (!(await saveBeforeLeaving({ blockedKey: 'toastLogoutBlocked' }))) return;
     if (busyApp || activeCloud()?.uid !== c.uid) return;
   }
@@ -988,21 +994,28 @@ document.getElementById('btn-detach').addEventListener('click', disconnectProfil
 const CONSENT_VERSION = '2026-11-28';
 const consentKey = uid => `health_consent_${uid}`;
 const hasConsent = uid => !!localStorage.getItem(consentKey(uid));
+/* Відкликання почалось (щось у хмарі вже могло видалитись), але не завершилось: записів немає, доки його не доведуть до
+   кінця або не погодяться знову. */
+const revokeKey = uid => `health_revoke_${uid}`;
+const revokePending = uid => !!localStorage.getItem(revokeKey(uid));
 const consentMissing = new Set();        // uid, для яких сервер відповів, що згоди немає
 const consentPrompted = new Set();       // uid, для яких панель уже відкрилась сама
-const consentNeeded = c => !!c && consentMissing.has(c.uid) && !hasConsent(c.uid);
+const consentNeeded = c => !!c && (revokePending(c.uid) || (consentMissing.has(c.uid) && !hasConsent(c.uid)));
 
-/* → 'yes' | 'no' (сервер: згоди немає) | 'unknown' (запитати немає в кого). */
+/* → 'yes' | 'no' (сервер: згоди немає) | 'unknown' (запитати немає в кого). Копія на пристрої відповіді не замінює:
+   згоду могли відкликати з іншого пристрою. */
 async function consentState(c) {
-  if (hasConsent(c.uid)) return 'yes';
+  if (revokePending(c.uid)) return 'no';
+  const before = localStorage.getItem(consentKey(c.uid));
   const known = () => (consentMissing.has(c.uid) ? 'no' : 'unknown');
   if (!liveUser(c) || navigator.onLine === false) return known();
   try {
     const snap = await withTimeout(getDocFromServer(accountProfileRef(c)), SAVE_TIMEOUT_MS());
     const given = snap.exists() ? snap.data().healthConsent : null;
-    if (hasConsent(c.uid)) return 'yes';                // згоду дали, поки читали
+    if (revokePending(c.uid)) return 'no';
+    if (localStorage.getItem(consentKey(c.uid)) !== before && hasConsent(c.uid)) return 'yes';   // згоду дали, поки читали
     if (given && given.v) { localStorage.setItem(consentKey(c.uid), JSON.stringify(given)); consentMissing.delete(c.uid); }
-    else consentMissing.add(c.uid);
+    else { localStorage.removeItem(consentKey(c.uid)); consentMissing.add(c.uid); }
     renderCloud();
     return hasConsent(c.uid) ? 'yes' : 'no';
   } catch (e) { return known(); }
@@ -1012,13 +1025,14 @@ async function writeConsent(c) {
   const healthConsent = { v: CONSENT_VERSION, at: new Date().toISOString() };
   await withTimeout(setDoc(accountProfileRef(c), { healthConsent }, { merge: true }), SAVE_TIMEOUT_MS());
   localStorage.setItem(consentKey(c.uid), JSON.stringify(healthConsent));
+  localStorage.removeItem(revokeKey(c.uid));
   consentMissing.delete(c.uid);
 }
 
 /* Перше відкриття підключеного профілю без згоди: панель відкривається сама (далі — кнопкою хмари чи спробою зберегти). */
 async function checkConsent() {
   const c = activeCloud(), gen = profileGen;
-  if (!c || firstRun || hasConsent(c.uid)) return;
+  if (!c || firstRun) return;
   const state = await consentState(c);
   if (state !== 'no' || gen !== profileGen || busyApp || pending || askResolve || consentPrompted.has(c.uid)) return;
   consentPrompted.add(c.uid);
@@ -1061,6 +1075,96 @@ document.getElementById('healthConsent').addEventListener('click', () => { setSw
 document.getElementById('btn-consent-agree').addEventListener('click', giveConsent);
 document.getElementById('btn-consent-disconnect').addEventListener('click', () => disconnectProfile());
 document.getElementById('btn-consent-delete').addEventListener('click', () => openDeleteStep());
+
+/* ВІДКЛИКАННЯ ЗГОДИ — з панелі «Хмару підключено» чи «Потрібна згода», у два кроки. Порядок: мережа → повна копія на
+   телефон (та сама, що для виходу) → deleteField() полів про здоров'я в кожному місяці → видалення healthConsent →
+   вихід з акаунта. Будь-яка помилка до виходу зупиняє: профіль лишається підключеним, копія на телефоні повна. Незбережений
+   місяць у хмару не пишеться — лише в копію. Акаунт і решта даних у хмарі лишаються. */
+const HEALTH_FIELDS = ['l4Days', 'l4MissedShifts', 'bloodDonationDays', 'bloodBonus'];
+let revokeStep = null;                   // uid, для якого в панелі відкрито підтвердження відкликання
+let revoking = false;                    // триває відкликання: панель не закривається, кнопки неактивні
+
+function showRevokeError(text = '') {
+  const el = document.getElementById('revokeError');
+  el.classList.toggle('hidden', !text);
+  el.innerText = text;
+}
+function openRevokeStep() {
+  const c = activeCloud();
+  if (!c || busyApp || leaving) return;
+  showRevokeError();
+  revokeStep = c.uid;
+  renderCloud();
+  focusEl(document.getElementById('btn-revoke-cancel'));
+}
+function closeRevokeStep() {
+  if (!revokeStep || revoking) return;
+  revokeStep = null; showRevokeError(); renderCloud();
+}
+
+/* Після запису читаємо місяці ще раз (інший пристрій міг щось дописати); згоду прибираємо, коли полів не лишилось. */
+async function removeHealthData(c, onWrite) {
+  const removal = names => Object.fromEntries(names.map(name => [name, deleteField()]));
+  for (let pass = 0; pass < 3; pass++) {
+    const months = await withTimeout(readCloudMonths(c, getDocsFromServer), SAVE_TIMEOUT_MS());
+    const found = months.filter(m => HEALTH_FIELDS.some(f => f in m.data));
+    if (!found.length) {
+      const snap = await withTimeout(getDocFromServer(accountProfileRef(c)), SAVE_TIMEOUT_MS());
+      if (snap.exists() && 'healthConsent' in snap.data()) {
+        onWrite();
+        await withTimeout(setDoc(accountProfileRef(c), removal(['healthConsent']), { merge: true }), SAVE_TIMEOUT_MS());
+      }
+      return;
+    }
+    for (const { id, data } of found) {
+      onWrite();
+      await withTimeout(setDoc(doc(dbOf(c), "users", c.uid, "months", id), removal(HEALTH_FIELDS.filter(f => f in data)), { merge: true }), SAVE_TIMEOUT_MS());
+    }
+  }
+  throw new Error('data-remains');
+}
+
+async function revokeConsent() {
+  const profile = activeProfile(profiles), c = profile.cloud;
+  if (!c || revokeStep !== c.uid || revoking || busyApp || leaving) return;
+  showRevokeError();
+  if (navigator.onLine === false) return renderCloud();          // кнопка неактивна, пояснення під нею
+  let started = false, done = false;
+  const fail = reason => {
+    const t = dict[currentLang];
+    const text = (started ? t.revokePartial : t.revokeFailed).replace('{reason}', () => reason);
+    showRevokeError(text); showToast(text, 8000);
+  };
+  revoking = true; renderCloud();
+  try {
+    if (!(await initCloud())) return fail(dict[currentLang].errNetwork);
+    subscribe(c.appName);
+    if (!liveUser(c)) return fail(dict[currentLang].logoutConnecting);
+    busyApp = c.appName;
+    const phoneMonth = monthDirty() ? unsavedMonth() : null;
+    await copyAccountToProfile(profile.id, c);
+    keepOnPhone(profile.id, phoneMonth);
+    await removeHealthData(c, () => { started = true; localStorage.setItem(revokeKey(c.uid), '1'); });
+    await signOut(cloudApi.instance(c.appName).auth);
+    const r = setProfileCloud(localStorage, profile.id, null);
+    if (r.ok) profiles = r.state;
+    done = true;
+  } catch (e) {
+    if (cloudSilent(e)) markSync(false, c.uid);
+    return fail(e && e.message === 'data-remains' ? dict[currentLang].errDataRemains : cloudReason(e));
+  } finally { revoking = false; busyApp = null; renderCloud(); }
+  if (!done) return;
+  forgetAccountCopies(c.uid);
+  revokeStep = null;
+  closeCloudSheet();
+  showToast(dict[currentLang].toastRevoked, 6000);
+  await showActiveProfile();
+}
+
+document.getElementById('btn-revoke').addEventListener('click', openRevokeStep);
+document.getElementById('btn-consent-revoke').addEventListener('click', openRevokeStep);
+document.getElementById('btn-revoke-cancel').addEventListener('click', closeRevokeStep);
+document.getElementById('btn-revoke-yes').addEventListener('click', revokeConsent);
 
 /* ВИДАЛЕННЯ АКАУНТА Й ДАНИХ У ХМАРІ (вимога Google Play) — з панелі «Хмару підключено», у два кроки. Порядок: мережа →
    повторний вхід паролем (його вимагає Firebase) → якщо дані телефона лишаються, повна копія з сервера (та сама, що для
@@ -1177,7 +1281,7 @@ async function deleteAccount() {
       // без згоди в акаунт писати не можна — тоді він іде одразу в копію
       let phoneMonth = null;
       if (monthDirty()) {
-        if (!hasConsent(c.uid) && (await consentState(c)) === 'no') phoneMonth = unsavedMonth();
+        if ((await consentState(c)) === 'no') phoneMonth = unsavedMonth();
         else if (!(await saveBeforeLeaving({ blockedKey: 'toastDeleteAccountBlocked' }))) return;
       }
       await copyAccountToProfile(profile.id, c);
@@ -1872,8 +1976,7 @@ async function confirmDeleteProfile() {
   if (!target || profiles.list.length <= 1 || busyApp || leaving) return;
   const c = target.cloud;
   // Є куди зберегти (мережа й сеанс) — спершу зберігаємо місяць; інакше профіль видаляється, як і раніше.
-  if (monthDirty() && id === profiles.active && navigator.onLine !== false && liveUser(c)
-      && (hasConsent(c.uid) || (await consentState(c)) !== 'no')) {
+  if (monthDirty() && id === profiles.active && navigator.onLine !== false && liveUser(c) && (await consentState(c)) !== 'no') {
     if (!(await saveBeforeLeaving({ blockedKey: 'toastDeleteBlocked' })) || busyApp) return;
   }
   if (c) {
@@ -1929,12 +2032,13 @@ function openCloudSheet() {
 }
 function closeCloudSheet({ fromHistory = false } = {}) {
   if (!sheetOpen) return false;
-  if (deleting) {                                      // поки видаляється акаунт, панель лишається відкритою
+  if (deleting || revoking) {                          // поки видаляється акаунт чи дані, панель лишається відкритою
     if (fromHistory && globalThis.history && history.pushState) { try { history.pushState({ cloudSheet: true }, ''); } catch (e) { /* без історії */ } }
     return true;
   }
   sheetOpen = false;
   if (deleteStep) { deleteStep = null; resetDeleteForm(); }
+  if (revokeStep) { revokeStep = null; showRevokeError(); }
   setSwitch('healthConsent', false); renderConsentSwitch();
   cancelPending();                                     // панель закрили, не вибравши, — профіль лишається локальним
   sheetEl().classList.add('hidden');
@@ -1981,13 +2085,21 @@ const cloudIconState = () => {
 function renderCloud() {
   const t = dict[currentLang], state = cloudIconState();
   const c = activeCloud(), expired = sessionExpired(c), name = profileLabel(activeProfile(profiles));
-  const view = pending ? 'merge' : !c || (expired && !deleting) ? 'auth' : deleteStep === c.uid ? 'delete' : consentNeeded(c) ? 'consent' : 'sync';
+  const view = pending ? 'merge' : !c || (expired && !deleting && !revoking) ? 'auth' : deleteStep === c.uid ? 'delete'
+    : revokeStep === c.uid ? 'revoke' : consentNeeded(c) ? 'consent' : 'sync';
   document.getElementById('btn-cloud').setAttribute('data-state', state);
   document.getElementById('auth-container').classList.toggle('hidden', view !== 'auth');
   document.getElementById('sync-container').classList.toggle('hidden', view !== 'sync');
   document.getElementById('merge-container').classList.toggle('hidden', view !== 'merge');
   document.getElementById('delete-container').classList.toggle('hidden', view !== 'delete');
-  document.getElementById('cloudSheet').setAttribute('aria-labelledby', { auth: 'cloudOutTitle', sync: 'cloudInTitle', merge: 'cloudMergeTitle', delete: 'deleteTitle', consent: 'consentTitle' }[view]);
+  document.getElementById('cloudSheet').setAttribute('aria-labelledby', { auth: 'cloudOutTitle', sync: 'cloudInTitle', merge: 'cloudMergeTitle', delete: 'deleteTitle', consent: 'consentTitle', revoke: 'revokeTitle' }[view]);
+  document.getElementById('revoke-container').classList.toggle('hidden', view !== 'revoke');
+  const revokeButton = document.getElementById('btn-revoke-yes');
+  revokeButton.disabled = navigator.onLine === false || revoking;
+  revokeButton.textContent = revoking ? t.deleteBusy : t.btnRevokeYes;
+  document.getElementById('btn-revoke-cancel').disabled = revoking;
+  for (const id of ['btn-revoke', 'btn-consent-revoke']) document.getElementById(id).disabled = loggingOut || consenting;
+  document.getElementById('revokeOfflineHint').classList.toggle('hidden', navigator.onLine !== false);
   document.getElementById('consent-container').classList.toggle('hidden', view !== 'consent');
   renderDeleteStep(c);
   document.getElementById('cloudOutText').textContent = expired
@@ -2032,7 +2144,8 @@ function renderDeleteStep(c) {
   const go = document.getElementById('btn-delete-forever');
   go.disabled = offline || deleting;
   go.textContent = deleting ? t.deleteBusy : t.btnDeleteForever;
-  for (const id of ['btn-delete-cancel', 'btn-delete-saved', 'btn-cloud-close', 'deleteLocalData', 'deletePassword']) document.getElementById(id).disabled = deleting;
+  for (const id of ['btn-delete-cancel', 'btn-delete-saved', 'deleteLocalData', 'deletePassword']) document.getElementById(id).disabled = deleting;
+  document.getElementById('btn-cloud-close').disabled = deleting || revoking;
   document.getElementById('btn-delete-saved').classList.toggle('hidden', !credentialsAvailable());
   document.getElementById('deleteOfflineHint').classList.toggle('hidden', !offline);
 }

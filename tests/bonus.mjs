@@ -214,7 +214,8 @@ const path = id => `users/u1/months/${id}`;
 cloud.set(path(oldId), { ...clamp });
 cloud.set(path(nextId), { baseSalary: '6000', morningShifts: '10', scheduleDays: '20', bonusTotalPct: 15 });
 cloud.set(path(nowId), { baseSalary: '6000', morningShifts: '5', scheduleDays: '20', l4Days: '4', bonusTotalPct: 15 });
-store.set('health_consent_u1', '{"v":"2026-11-28"}');                 // 1.23.1: згода вже є (tests/consent.mjs)
+// 1.23.2: згода на дані про здоров'я вже є в хмарі (tests/consent.mjs)
+for (const uid of ['u1']) { const p = `users/${uid}/profile/userProfile`; cloud.set(p, { ...cloud.get(p), healthConsent: { v: '2026-11-28' } }); }
 fc.auth().currentUser = { uid: 'u1', email: 'user@example.com' };   // вхід версії 1.20.1: переноситься в новий профіль
 getEl('monthSelect').value = oldId;
 await fc.emit('[DEFAULT]'); await sleep(60);

@@ -387,8 +387,8 @@ for (const [id, d] of Object.entries(records)) cloud.set(`users/u1/months/${id}`
 cloud.set('users/u1/profile/userProfile', { ...profile });   // у хмарі той самий (старий) профіль, що й локальний
 const localKeys = () => Object.fromEntries([...store].filter(([k]) => /^(prof_|guest_month_|user_profile_guest)/.test(k)));
 const keysBefore = localKeys();
-// 1.23.1: ці акаунти вже мають згоду на дані про здоров'я (tests/consent.mjs)
-for (const uid of ['u1']) localStorage.setItem(`health_consent_${uid}`, '{"v":"2026-11-28"}');
+// 1.23.2: згода на дані про здоров'я вже є в хмарі (tests/consent.mjs)
+for (const uid of ['u1']) { const p = `users/${uid}/profile/userProfile`; fc.docs.set(p, { ...fc.docs.get(p), healthConsent: { v: '2026-11-28' } }); }
 fc.auth().currentUser = { uid: 'u1', email: 'user@example.com' };    // вхід, що лишився від 1.20.1 ([DEFAULT])
 await fc.emit('[DEFAULT]'); await sleep(60);
 assert.deepEqual(localKeys(), keysBefore, 'перенесення входу не змінює жодного локального ключа');

@@ -239,7 +239,7 @@
 <h2 class="sheet-title" id="cloudOutTitle" data-i18n="cloudOutTitle">Зберігати в хмарі</h2>
 <p class="sheet-text" id="cloudOutText">Увійдіть, щоб зберігати дані в хмарі й бачити їх на інших пристроях і на сайті.</p>
 <div class="segmented wide" role="group" data-i18n-aria="ariaAuthMode" aria-label="Вхід або реєстрація"><button type="button" id="authModeLogin" aria-pressed="true" data-i18n="authModeLogin">Вхід</button><button type="button" id="authModeRegister" aria-pressed="false" data-i18n="authModeRegister">Реєстрація</button></div>
-<label class="sw-row consent-row" for="healthConsent"><span class="lab consent-text" id="healthConsentLabel" data-i18n="healthConsentText">Погоджуюсь на зберігання в хмарі моїх даних, зокрема про лікарняні (L4) і донорство крові. Згоду можна відкликати, відключивши профіль від хмари або видаливши акаунт.</span><button type="button" role="switch" class="switch" id="healthConsent" aria-checked="false" aria-labelledby="healthConsentLabel"></button></label>
+<label class="sw-row consent-row" for="healthConsent"><span class="lab consent-text" id="healthConsentLabel" data-i18n="healthConsentText">Погоджуюсь на зберігання в хмарі моїх даних, зокрема про лікарняні (L4) і донорство крові. Згоду можна відкликати кнопкою «Відкликати згоду на дані про здоров'я» або видаливши акаунт.</span><button type="button" role="switch" class="switch" id="healthConsent" aria-checked="false" aria-labelledby="healthConsentLabel"></button></label>
 <a class="sheet-link" id="linkHealthConsent" href="https://savoj13.github.io/454/privacy.html" target="_blank" rel="noopener" data-i18n="linkPrivacy">Політика конфіденційності</a>
 <button type="button" id="btn-saved-login" class="btn with-icon hidden"><svg aria-hidden="true" class="icon"><use href="#i-key"/></svg><span data-i18n="btnSavedLogin">Увійти зі збереженим паролем</span></button>
 <form id="loginForm" autocomplete="on" novalidate>
@@ -272,19 +272,30 @@
 <button type="button" id="btn-logout" class="btn" data-i18n="btnLogoutAccount">Вийти з акаунта</button>
 <p class="sheet-note hidden" id="logoutOfflineHint" data-i18n="logoutNeedNet">Для виходу потрібен інтернет, щоб скопіювати всі дані на телефон.</p>
 <p class="sheet-note" id="logoutNote" data-i18n="cloudLogoutNote">Після виходу дані лишаться на телефоні.</p>
+<button type="button" id="btn-revoke" class="link-btn quiet" data-i18n="btnRevoke">Відкликати згоду на дані про здоров'я</button>
 <button type="button" id="btn-delete-account" class="link-btn danger" data-i18n="btnDeleteAccount">Видалити акаунт і дані в хмарі</button>
 <a class="sheet-link" id="linkDeleteHow" href="https://savoj13.github.io/454/delete-account.html" target="_blank" rel="noopener" data-i18n="deleteHowElse">Як ще видалити акаунт</a>
 </div>
 <div id="consent-container" class="hidden">
 <div class="sheet-ico"><svg aria-hidden="true" class="icon"><use href="#i-cloud"/></svg></div>
 <h2 class="sheet-title" id="consentTitle" data-i18n="consentTitle">Потрібна згода</h2>
-<p class="sheet-text" data-i18n="healthConsentText">Погоджуюсь на зберігання в хмарі моїх даних, зокрема про лікарняні (L4) і донорство крові. Згоду можна відкликати, відключивши профіль від хмари або видаливши акаунт.</p>
+<p class="sheet-text" data-i18n="healthConsentText">Погоджуюсь на зберігання в хмарі моїх даних, зокрема про лікарняні (L4) і донорство крові. Згоду можна відкликати кнопкою «Відкликати згоду на дані про здоров'я» або видаливши акаунт.</p>
 <p class="sheet-text" data-i18n="consentBlocked">Поки згоди немає, дані в хмару не зберігаються.</p>
 <a class="sheet-link" id="linkConsentStep" href="https://savoj13.github.io/454/privacy.html" target="_blank" rel="noopener" data-i18n="linkPrivacy">Політика конфіденційності</a>
 <button type="button" id="btn-consent-agree" class="btn primary" data-i18n="consentAgree">Погоджуюсь</button>
 <button type="button" id="btn-consent-disconnect" class="btn" data-i18n="consentDisconnect">Відключити від хмари</button>
 <p class="sheet-note hidden" id="consentOfflineHint" data-i18n="logoutNeedNet">Для виходу потрібен інтернет, щоб скопіювати всі дані на телефон.</p>
+<button type="button" id="btn-consent-revoke" class="link-btn quiet" data-i18n="btnRevoke">Відкликати згоду на дані про здоров'я</button>
 <button type="button" id="btn-consent-delete" class="link-btn danger" data-i18n="btnDeleteAccount">Видалити акаунт і дані в хмарі</button>
+</div>
+<div id="revoke-container" class="hidden">
+<div class="sheet-ico danger"><svg aria-hidden="true" class="icon"><use href="#i-cloud-off"/></svg></div>
+<h2 class="sheet-title" id="revokeTitle" data-i18n="revokeTitle">Відкликати згоду?</h2>
+<p class="sheet-text" data-i18n="revokeText">Дані про лікарняні (L4) і донорство крові буде видалено з хмари в усіх місяцях, а профіль відключено від хмари. На телефоні всі дані залишаться. Акаунт і решта даних у хмарі залишаться — підключитися знову можна пізніше.</p>
+<p class="field-error hidden" id="revokeError" role="alert"></p>
+<button type="button" id="btn-revoke-yes" class="btn danger-fill">Відкликати й видалити</button>
+<button type="button" id="btn-revoke-cancel" class="link-btn" data-i18n="profileCancel">Скасувати</button>
+<p class="sheet-note hidden" id="revokeOfflineHint" data-i18n="logoutNeedNet">Для виходу потрібен інтернет, щоб скопіювати всі дані на телефон.</p>
 </div>
 <div id="delete-container" class="hidden">
 <div class="sheet-ico danger"><svg aria-hidden="true" class="icon"><use href="#i-cloud-off"/></svg></div>

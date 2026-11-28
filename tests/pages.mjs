@@ -57,6 +57,10 @@ for (const need of ['eur3', 'art. 9 ust. 2 lit. a', 'art. 6 ust. 1 lit. c i f', 
   assert.ok(priv.includes(need), `privacy.html без: ${need}`);
 for (const page of PAGES) assert.ok(!/РОЗРОБНИКА/.test(read(page)), `${page}: лишився заповнювач імені`);
 
+// 1.23.2: відкликання згоди — окрема дія; вихід з акаунта згоду не відкликає
+for (const need of ['„Wycofaj zgodę na dane o zdrowiu”', "«Відкликати згоду на дані про здоров'я»", 'nie wycofuje zgody', 'згоду не відкликає'])
+  assert.ok(priv.includes(need), `privacy.html без: ${need}`);
+
 // посилання «написати листа» підставляє саме ту тему, що названа в тексті
 assert.deepEqual([...del.matchAll(/[?]subject=([^"]+)/g)].map(m => decodeURIComponent(m[1])), Array(2).fill('Usunięcie konta / Видалення акаунта'));
 
