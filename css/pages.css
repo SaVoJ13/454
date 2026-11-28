@@ -1,0 +1,20 @@
+/* Окремі сторінки privacy.html і delete-account.html. Кольори — ті самі, що в застосунку (css/styles.css);
+   тема — за налаштуванням системи. */
+:root{color-scheme:light;--bg:#f2f4f8;--surface:#fff;--border:#e1e6ee;--text-main:#0e1726;--text-muted:#566479;--primary:#2257e7;--primary-soft:#e8effd;--on-primary:#fff}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0a0e16;--surface:#121925;--border:#243046;--text-main:#edf1f7;--text-muted:#9aa8bf;--primary:#7fa4ff;--primary-soft:#18264a;--on-primary:#0a1020}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text-main);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-wrap:anywhere}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:720px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) 16px 8px}
+.mark{width:28px;height:28px;border-radius:8px;background:var(--primary);color:var(--on-primary);display:grid;place-items:center;font-weight:800;font-size:12px}
+.lang{display:flex;align-items:center;gap:4px;color:var(--text-muted)}
+.lang a{display:grid;place-items:center;min-width:44px;min-height:40px;border-radius:10px;font-weight:700;text-decoration:none}
+.lang a[aria-current=true]{background:var(--primary-soft)}
+main{max-width:720px;margin:0 auto;padding:0 12px calc(24px + env(safe-area-inset-bottom))}
+article{margin-bottom:12px;padding:4px 16px 12px;background:var(--surface);border:1px solid var(--border);border-radius:14px}
+/* з JavaScript показується одна мова; без нього видно обидві (перемикач — звичайні якорі) */
+[data-lang=pl] article#uk,[data-lang=uk] article#pl{display:none}
+h1{font-size:22px;line-height:1.25;margin:14px 0 4px}
+h2{font-size:16px;line-height:1.35;margin:20px 0 4px}
+p{margin:8px 0}ul,ol{margin:8px 0;padding-left:22px}li{margin:4px 0}
+a{color:var(--primary);text-underline-offset:3px}a:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.meta{color:var(--text-muted);font-size:13px}

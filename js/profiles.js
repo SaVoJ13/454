@@ -228,6 +228,17 @@ export function deleteProfile(storage, id) {
   return { ok: true, state: write(storage, { active: state.active === id ? list[0].id : state.active, list }) };
 }
 
+/* Прибирає єдиний профіль разом з його ключами й списком профілів — лише коли користувач видаляє акаунт разом з даними
+   телефона: далі застосунок показує перший запуск. → { ok } або { ok: false, error: 'unknown' | 'notOnly' }. */
+export function removeOnlyProfile(storage, id) {
+  const state = readProfiles(storage);
+  if (!state.list.some(p => p.id === id)) return { ok: false, error: 'unknown' };
+  if (state.list.length !== 1) return { ok: false, error: 'notOnly' };
+  for (const key of profileKeys(storage, id)) storage.removeItem(key);
+  storage.removeItem(PROFILES_KEY);
+  return { ok: true };
+}
+
 /* Сховище одного профілю з тим самим інтерфейсом, що й localStorage (length, key, getItem, setItem, removeItem).
    Видно лише ключі цього профілю під звичайними назвами (guest_month_…, user_profile_guest), тож readGuestRecords()
    зі stats.js повертає місяці лише цього профілю. Для 'default' — ключі без префікса; ключі prof_… у ньому не видно. */

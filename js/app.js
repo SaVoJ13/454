@@ -10,7 +10,7 @@ import { pitBaseOf, pitExtra, yearToDate } from './pit.js';
 import { collectPeriodStats, readGuestRecords, availableYears, normalizePeriod } from './stats.js';
 import { credentialsAvailable, getSavedLogin, offerSaveLogin } from './credentials.js';
 import { drawIncomeChart, drawMixChart, drawMixLegend } from './charts.js';
-import { ensureProfiles, activeProfile, displayName, profileStorage, createProfile, renameProfile, deleteProfile, setActiveProfile, checkName, isFirstRun, DEFAULT_ID, DEFAULT_APP, appNameFor, setProfileCloud, createCloudProfile } from './profiles.js';
+import { ensureProfiles, activeProfile, displayName, profileStorage, createProfile, renameProfile, deleteProfile, setActiveProfile, checkName, isFirstRun, DEFAULT_ID, DEFAULT_APP, appNameFor, setProfileCloud, createCloudProfile, removeOnlyProfile } from './profiles.js';
 
 /* Лише для тестів: tests/cloud.mjs підставляє фейковий Firebase і короткий таймаут. У браузері не задано. */
 const TEST = globalThis.__salaryTest || {};
@@ -23,7 +23,8 @@ const SAVE_TIMEOUT_MS = () => TEST.saveTimeoutMs ?? 15000;
    сесією; перемикання профілів нічого не підписує й пароля не питає. */
 let cloudApi = null;                 // модуль js/firebase.js після завантаження
 let signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail;
-let doc, setDoc, getDoc, collection, getDocs, getDocFromServer, getDocsFromServer;
+let doc, setDoc, getDoc, collection, getDocs, getDocFromServer, getDocsFromServer, deleteDoc;
+let reauthenticateWithCredential, EmailAuthProvider, deleteUser;
 let cloudPromise = null;
 const subscribed = new Set();        // appName, на чиї зміни сесії вже підписані
 const knownSessions = new Set();     // appName, для яких Firebase уже повідомив стан сесії (є вхід чи ні)
@@ -41,7 +42,8 @@ function initCloud() {
   cloudPromise = withTimeout(TEST.cloudLoader ? TEST.cloudLoader() : import('./firebase.js'), 15000)
     .then(m => {
       ({ signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail,
-         doc, setDoc, getDoc, collection, getDocs, getDocFromServer, getDocsFromServer } = m);
+         doc, setDoc, getDoc, collection, getDocs, getDocFromServer, getDocsFromServer, deleteDoc,
+         reauthenticateWithCredential, EmailAuthProvider, deleteUser } = m);
       cloudApi = m;
       subscribe(DEFAULT_APP);                         // наявний вхід версій до 1.21.0 переноситься в окремий профіль
       profiles.list.forEach(p => { if (p.cloud) subscribe(p.cloud.appName); });
@@ -97,7 +99,7 @@ const sessionExpired = c => !!c && !!cloudApi && knownSessions.has(c.appName) &&
 
 window.addEventListener('online', () => { initCloud(); });
 
-const NON_MONTH_IDS = new Set(['langUk', 'langPl', 'themeSwitch', 'email', 'password', 'profBaseSalary', 'profUnder26', 'profPpk', 'profExtraDeduction', 'profileName']);
+const NON_MONTH_IDS = new Set(['langUk', 'langPl', 'themeSwitch', 'email', 'password', 'deletePassword', 'profBaseSalary', 'profUnder26', 'profPpk', 'profExtraDeduction', 'profileName']);
 const MIN_WAGE_ID = 'minWage';       // поля «Параметрів» minWage2028… створюються за потреби
 const isMonthField = el => !NON_MONTH_IDS.has(el.id) && !el.id.startsWith(MIN_WAGE_ID);
 
@@ -945,6 +947,155 @@ async function disconnectProfile() {
 document.getElementById('btn-logout').addEventListener('click', disconnectProfile);
 document.getElementById('btn-detach').addEventListener('click', disconnectProfile);
 
+/* ВИДАЛЕННЯ АКАУНТА Й ДАНИХ У ХМАРІ (вимога Google Play) — з панелі «Хмару підключено», у два кроки. Порядок: мережа →
+   повторний вхід паролем (його вимагає Firebase) → якщо дані телефона лишаються, повна копія з сервера (та сама, що для
+   виходу) → видалення всіх users/{uid}/months/* і users/{uid}/profile/* → deleteUser → профіль стає локальним або
+   видаляється. Помилка зупиняє процес; до початку видалення в хмарі нічого не змінено. Пароль не зберігається. */
+let deleteStep = null;                   // uid, для якого в панелі відкрито крок підтвердження
+let deleting = false;                    // триває видалення: панель не закривається, кнопки неактивні
+const WRONG_PASSWORD = new Set(['auth/invalid-credential', 'auth/wrong-password', 'auth/invalid-login-credentials', 'auth/missing-password']);
+
+/* Помилки кроку: під полем пароля або над кнопками (без аргументів — прибрати обидві). */
+function showDeleteError(id = null, text = '') {
+  for (const key of ['deletePasswordError', 'deleteError']) {
+    const el = document.getElementById(key);
+    el.classList.toggle('hidden', key !== id);
+    el.innerText = key === id ? text : '';
+  }
+}
+function resetDeleteForm() {
+  const password = document.getElementById('deletePassword');
+  password.value = '';
+  setSwitch('deleteLocalData', false);
+  showDeleteError();
+}
+function openDeleteStep() {
+  const c = activeCloud();
+  if (!c || busyApp || leaving) return;
+  resetDeleteForm();
+  deleteStep = c.uid;
+  renderCloud();
+  focusEl(document.getElementById('btn-delete-cancel'));
+}
+function closeDeleteStep() {
+  if (!deleteStep || deleting) return;
+  deleteStep = null; resetDeleteForm(); renderCloud();
+}
+
+/* Усі документи акаунта: спершу обидва списки з сервера (не прочитався — нічого не видалено), потім видалення; після нього
+   читаємо ще раз — інший пристрій міг тим часом щось записати. onDelete — перед першим же видаленням. */
+async function deleteCloudData(c, onDelete) {
+  for (let pass = 0; pass < 3; pass++) {
+    const found = [];
+    for (const name of ['months', 'profile']) {
+      const snaps = await withTimeout(getDocsFromServer(collection(dbOf(c), "users", c.uid, name)), SAVE_TIMEOUT_MS());
+      snaps.forEach(snap => found.push([name, snap.id]));
+    }
+    if (!found.length) return;
+    for (const [name, id] of found) {
+      onDelete();
+      await withTimeout(deleteDoc(doc(dbOf(c), "users", c.uid, name, id)), SAVE_TIMEOUT_MS());
+    }
+  }
+  throw new Error('data-remains');
+}
+
+/* Акаунта вже немає: прибираємо його сліди на телефоні; профіль лишається локальним або видаляється з даними. */
+async function finishDeletedAccount(profileId, c, removeLocal) {
+  forgetAccountCopies(c.uid);
+  forgetEmail(localStorage, c.email);
+  document.getElementById('email').value = '';
+  deleteStep = null; deleting = false; busyApp = null;
+  resetDeleteForm();
+  closeCloudSheet();
+  showToast(dict[currentLang].toastAccountDeleted, 6000);
+  if (!removeLocal) {
+    const r = setProfileCloud(localStorage, profileId, null);
+    if (r.ok) profiles = r.state;
+    return showActiveProfile();
+  }
+  const r = deleteProfile(localStorage, profileId);
+  if (r.ok) return applyProfiles(r.state, { force: true });
+  if (r.error !== 'last' || !removeOnlyProfile(localStorage, profileId).ok) return showActiveProfile();
+  carryInWarned.clear();
+  setFirstRun(true);                                    // єдиний профіль видалено разом з даними — починаємо спочатку
+  renderProfiles();
+  return showActiveProfile();
+}
+
+async function deleteAccount() {
+  const profile = activeProfile(profiles), c = profile.cloud;
+  if (!c || deleteStep !== c.uid || deleting || busyApp || leaving) return;
+  showDeleteError();
+  if (navigator.onLine === false) return renderCloud();          // кнопка неактивна, пояснення під нею
+  const password = document.getElementById('deletePassword').value;
+  if (!password) return showDeleteError('deletePasswordError', dict[currentLang].errDeletePwdEmpty);
+  const removeLocal = switchOn('deleteLocalData');
+  let started = false;                                           // у хмарі вже могло щось видалитись
+  const fail = reason => {
+    const t = dict[currentLang];
+    const text = (started ? t.deletePartial : t.deleteFailed).replace('{reason}', () => reason);
+    showDeleteError('deleteError', text); showToast(text, 8000);
+  };
+  const reasonOf = e => {
+    if (e && e.code === 'permission-denied') return dict[currentLang].errDeleteRules;
+    if (cloudSilent(e)) { markSync(false, c.uid); return dict[currentLang].errCloudSilent; }
+    if (e && e.message === 'data-remains') return dict[currentLang].errDataRemains;
+    return logoutReason(e);
+  };
+  deleting = true; renderCloud();
+  let removed = false;                                           // акаунт у Firebase видалено
+  try {
+    if (!(await initCloud())) return fail(dict[currentLang].errNetwork);
+    subscribe(c.appName);
+    const user = liveUser(c);
+    if (!user) return fail(dict[currentLang].logoutConnecting);
+    busyApp = c.appName;
+    try {
+      await withTimeout(reauthenticateWithCredential(user, EmailAuthProvider.credential(c.email, password)), SAVE_TIMEOUT_MS());
+    } catch (e) {
+      if (e && WRONG_PASSWORD.has(e.code)) return showDeleteError('deletePasswordError', dict[currentLang].errDeletePwd);
+      return fail(reasonOf(e));
+    }
+    if (!removeLocal) {
+      // незбережений місяць спершу записується в акаунт — тоді він потрапить і в копію на телефоні
+      if (monthDirty() && !(await saveBeforeLeaving({ blockedKey: 'toastDeleteAccountBlocked' }))) return;
+      await copyAccountToProfile(profile.id, c);
+    }
+    await deleteCloudData(c, () => { started = true; });
+    await deleteUser(user);          // без власного таймауту: чекаємо справжню відповідь Firebase (у SDK є свій)
+    removed = true;
+  } catch (e) {
+    return fail(reasonOf(e));
+  } finally {
+    if (!removed) { deleting = false; busyApp = null; renderCloud(); }
+  }
+  await finishDeletedAccount(profile.id, c, removeLocal);
+}
+
+/* «Підставити збережений пароль» (лише Android): лише заповнює поле; видалення — окремою кнопкою. */
+async function fillSavedPassword() {
+  const c = activeCloud();
+  if (!c || deleteStep !== c.uid || deleting || pickingLogin) return;
+  pickingLogin = true;
+  try {
+    const saved = await getSavedLogin();
+    if (deleteStep !== c.uid || !sheetOpen || deleting || saved.cancelled) return;
+    if (saved.none) return showToast(dict[currentLang].toastNoSavedPwd);
+    if (saved.error) return showToast(dict[currentLang].toastSavedPwdErr);
+    if (normalizeEmail(saved.id) !== normalizeEmail(c.email)) return showToast(dict[currentLang].errOtherAccountPwd);
+    document.getElementById('deletePassword').value = saved.password;
+    showDeleteError();
+  } finally { pickingLogin = false; }
+}
+
+document.getElementById('btn-delete-account').addEventListener('click', openDeleteStep);
+document.getElementById('btn-delete-cancel').addEventListener('click', closeDeleteStep);
+document.getElementById('btn-delete-saved').addEventListener('click', fillSavedPassword);
+document.getElementById('deleteLocalData').addEventListener('click', () => { if (!deleting) setSwitch('deleteLocalData', !switchOn('deleteLocalData')); });
+document.getElementById('btn-delete-forever').addEventListener('click', deleteAccount);
+document.getElementById('deletePassword').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); return deleteAccount(); } });
+
 async function loadCloudData() {
   const c = activeCloud();
   if (!c) return;
@@ -1656,7 +1807,12 @@ function openCloudSheet() {
 }
 function closeCloudSheet({ fromHistory = false } = {}) {
   if (!sheetOpen) return false;
+  if (deleting) {                                      // поки видаляється акаунт, панель лишається відкритою
+    if (fromHistory && globalThis.history && history.pushState) { try { history.pushState({ cloudSheet: true }, ''); } catch (e) { /* без історії */ } }
+    return true;
+  }
   sheetOpen = false;
+  if (deleteStep) { deleteStep = null; resetDeleteForm(); }
   cancelPending();                                     // панель закрили, не вибравши, — профіль лишається локальним
   sheetEl().classList.add('hidden');
   document.getElementById('cloudBackdrop').classList.add('hidden');
@@ -1677,7 +1833,7 @@ document.addEventListener('keydown', e => {
   if (!sheetOpen) return;
   if (e.key === 'Escape') { closeCloudSheet(); return; }
   if (e.key !== 'Tab') return;                             // фокус не виходить за межі панелі
-  const items = [...sheetEl().querySelectorAll('button, input')].filter(el => !el.closest('.hidden') && !el.disabled);
+  const items = [...sheetEl().querySelectorAll('button, input, a[href]')].filter(el => !el.closest('.hidden') && !el.disabled);
   if (!items.length) return;
   const first = items[0], last = items[items.length - 1];
   if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
@@ -1702,12 +1858,14 @@ const cloudIconState = () => {
 function renderCloud() {
   const t = dict[currentLang], state = cloudIconState();
   const c = activeCloud(), expired = sessionExpired(c), name = profileLabel(activeProfile(profiles));
-  const view = pending ? 'merge' : c && !expired ? 'sync' : 'auth';
+  const view = pending ? 'merge' : !c || (expired && !deleting) ? 'auth' : deleteStep === c.uid ? 'delete' : 'sync';
   document.getElementById('btn-cloud').setAttribute('data-state', state);
   document.getElementById('auth-container').classList.toggle('hidden', view !== 'auth');
   document.getElementById('sync-container').classList.toggle('hidden', view !== 'sync');
   document.getElementById('merge-container').classList.toggle('hidden', view !== 'merge');
-  document.getElementById('cloudSheet').setAttribute('aria-labelledby', { auth: 'cloudOutTitle', sync: 'cloudInTitle', merge: 'cloudMergeTitle' }[view]);
+  document.getElementById('delete-container').classList.toggle('hidden', view !== 'delete');
+  document.getElementById('cloudSheet').setAttribute('aria-labelledby', { auth: 'cloudOutTitle', sync: 'cloudInTitle', merge: 'cloudMergeTitle', delete: 'deleteTitle' }[view]);
+  renderDeleteStep(c);
   document.getElementById('cloudOutText').textContent = expired
     ? t.cloudExpired.replace('{email}', c.email).replace('{name}', name)
     : firstRun ? t.cloudOutText : t.cloudConnectText.replace('{name}', name);
@@ -1719,6 +1877,7 @@ function renderCloud() {
   const noDetach = !!expired && offline;
   document.getElementById('btn-logout').disabled = noLogout || loggingOut;
   document.getElementById('btn-detach').disabled = noDetach || loggingOut;
+  document.getElementById('btn-delete-account').disabled = loggingOut;
   document.getElementById('logoutOfflineHint').classList.toggle('hidden', !noLogout);
   document.getElementById('detachOfflineHint').classList.toggle('hidden', !noDetach);
   document.getElementById('logoutNote').classList.toggle('hidden', noLogout);
@@ -1736,6 +1895,17 @@ function renderCloud() {
   } else if (state === 'ok') text = t.cloudPending;
   el.textContent = text;
   el.classList.toggle('ok', state === 'ok' && syncState === 'ok');
+}
+/* Крок «Видалити акаунт»: заголовок з email, стан кнопок (без мережі видалити не можна). */
+function renderDeleteStep(c) {
+  const t = dict[currentLang], offline = navigator.onLine === false;
+  document.getElementById('deleteTitle').textContent = c ? t.deleteTitle.replace('{email}', () => c.email) : '';
+  const go = document.getElementById('btn-delete-forever');
+  go.disabled = offline || deleting;
+  go.textContent = deleting ? t.deleteBusy : t.btnDeleteForever;
+  for (const id of ['btn-delete-cancel', 'btn-delete-saved', 'btn-cloud-close', 'deleteLocalData', 'deletePassword']) document.getElementById(id).disabled = deleting;
+  document.getElementById('btn-delete-saved').classList.toggle('hidden', !credentialsAvailable());
+  document.getElementById('deleteOfflineHint').classList.toggle('hidden', !offline);
 }
 window.addEventListener('offline', () => renderCloud());
 window.addEventListener('online', () => { renderCloud(); if (activeCloud() && syncState === 'error') probeCloud(); });

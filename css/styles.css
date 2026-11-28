@@ -256,4 +256,13 @@ body{padding-bottom:calc(148px + env(safe-area-inset-bottom))}
 .ctl.pwd input{padding-right:4px}
 .eye-btn{flex:none;display:grid;place-items:center;width:40px;height:40px;margin:-1px 0;padding:0;border:0;background:none;color:var(--text-muted);border-radius:10px}
 .eye-btn .ic-eye-off,.eye-btn.on .ic-eye{display:none}.eye-btn.on .ic-eye-off{display:block}
+/* Видалення акаунта; посилання на політику й сторінку видалення («Параметри», панель хмари) */
+.link-btn.danger{color:var(--danger);margin-top:12px}
+.sheet-ico.danger{background:var(--danger-soft);color:var(--danger)}
+.sheet-title.wrap{overflow-wrap:anywhere}
+.delete-local{display:flex;align-items:center;gap:12px;margin-top:12px;min-height:48px}
+.delete-local small{display:block;font-size:11px;line-height:1.3;color:var(--text-muted)}
+.sheet-link{display:block;min-height:40px;padding:10px 8px;text-align:center;font-size:12px;color:var(--text-muted);text-underline-offset:3px}
+.consent a{color:var(--primary);text-underline-offset:3px}
+.about-link{display:flex;align-items:center;min-height:48px;border-top:1px solid var(--border);color:var(--primary);font-weight:600;text-decoration:none}
 @media(min-width:900px){.sheet{bottom:24px;border-radius:20px}}
