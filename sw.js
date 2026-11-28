@@ -22,6 +22,8 @@ const CORE = [
   './js/fb-auth.js',
   './js/fb-firestore.js',
   './js/credentials.js',
+  './js/backup.js',
+  './js/nativefile.js',
   './js/utils.js',
   './js/monthcache.js',
   './js/pit.js',
