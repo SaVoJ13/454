@@ -65,6 +65,11 @@ for (const need of ['„Wycofaj zgodę na dane o zdrowiu”', "«Відклик�
 for (const need of ['nie jest on zaszyfrowany', 'він не зашифрований', 'kopia zapasowa Androida', 'автокопія Android', 'nie trafia zalogowanie do konta', 'не потрапляє вхід в акаунт', 'nie mamy do niej dostępu', 'не маємо до неї доступу', 'nie są wysyłane do nas', 'нам не надсилаються'])
   assert.ok(priv.includes(need), `privacy.html без: ${need}`);
 
+// 1.25.1 (release-prep): чинний пакет; про резервне копіювання Android — один раз у кожній мові
+assert.equal(priv.split('(com.savoj.salaryFG)').length - 1, 2); assert.ok(!priv.includes('com.savoj.salary)'));
+for (const once of ['Jeśli w telefonie włączona jest kopia zapasowa Androida', 'Якщо на телефоні увімкнено резервне копіювання Android']) assert.equal(priv.split(once).length - 1, 1, once);
+assert.ok(!/<li>[^<]*(kopia zapasowa Androida|резервне копіювання Android)/.test(priv), 'дубля в переліку немає');
+
 // посилання «написати листа» підставляє саме ту тему, що названа в тексті
 assert.deepEqual([...del.matchAll(/[?]subject=([^"]+)/g)].map(m => decodeURIComponent(m[1])), Array(2).fill('Usunięcie konta / Видалення акаунта'));
 

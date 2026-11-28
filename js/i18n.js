@@ -53,7 +53,7 @@ export const dict = {
 };
 
 Object.assign(dict.uk, {
-  profilesTitle: "Профілі", profileDefaultName: "Мій профіль", profileAdd: "Додати профіль", profileRename: "Перейменувати", profileDelete: "Видалити", profileNamePh: "Назва профілю", profileNameSave: "Зберегти", profileCancel: "Скасувати", profileDeleteYes: "Так, видалити", profileDeleteConfirm: "Видалити профіль «{name}» і всі його місяці? Це не можна скасувати.", errProfileName: "Назва від 1 до 30 символів", errProfileDuplicate: "Профіль з такою назвою вже є", profilesNote: "Кожен профіль має свої місяці, налаштування й статистику. Дані зберігаються лише на цьому пристрої.", profSettingsTitle: "Налаштування профілю", appVersionLabel: "Версія {v}",
+  profilesTitle: "Профілі", profileDefaultName: "Мій профіль", profileAdd: "Додати профіль", profileRename: "Перейменувати", profileDelete: "Видалити", profileNameSave: "Зберегти", profileCancel: "Скасувати", profileDeleteYes: "Так, видалити", profileDeleteConfirm: "Видалити профіль «{name}» і всі його місяці? Це не можна скасувати.", errProfileName: "Назва від 1 до 30 символів", errProfileDuplicate: "Профіль з такою назвою вже є", profilesNote: "Кожен профіль має свої місяці, налаштування й статистику. Дані зберігаються лише на цьому пристрої.", profSettingsTitle: "Налаштування профілю", appVersionLabel: "Версія {v}",
   appTitle: "Прогноз зарплати",navCalc: "Розрахунок", navDetails: "Деталі", navProfile: "Профіль", navSettings: "Налаштування",
   netHint: "до виплати", secBase: "Основна зарплата", secBase2: "Основна зарплата та бонуси", secNight: "Нічні зміни та вихідні",
   secVac: "Відпускні", secBlood: "Поважна відсутність", secL4: "Лікарняний", secTotals: "Підсумок", secStats: "Параметри місяця",
@@ -65,7 +65,7 @@ Object.assign(dict.uk, {
 });
 
 Object.assign(dict.pl, {
-  profilesTitle: "Profile", profileDefaultName: "Mój profil", profileAdd: "Dodaj profil", profileRename: "Zmień nazwę", profileDelete: "Usuń", profileNamePh: "Nazwa profilu", profileNameSave: "Zapisz", profileCancel: "Anuluj", profileDeleteYes: "Tak, usuń", profileDeleteConfirm: "Usunąć profil „{name}” i wszystkie jego miesiące? Tego nie można cofnąć.", errProfileName: "Nazwa od 1 do 30 znaków", errProfileDuplicate: "Profil o tej nazwie już istnieje", profilesNote: "Każdy profil ma własne miesiące, ustawienia i statystyki. Dane są zapisywane tylko na tym urządzeniu.", profSettingsTitle: "Ustawienia profilu", appVersionLabel: "Wersja {v}",
+  profilesTitle: "Profile", profileDefaultName: "Mój profil", profileAdd: "Dodaj profil", profileRename: "Zmień nazwę", profileDelete: "Usuń", profileNameSave: "Zapisz", profileCancel: "Anuluj", profileDeleteYes: "Tak, usuń", profileDeleteConfirm: "Usunąć profil „{name}” i wszystkie jego miesiące? Tego nie można cofnąć.", errProfileName: "Nazwa od 1 do 30 znaków", errProfileDuplicate: "Profil o tej nazwie już istnieje", profilesNote: "Każdy profil ma własne miesiące, ustawienia i statystyki. Dane są zapisywane tylko na tym urządzeniu.", profSettingsTitle: "Ustawienia profilu", appVersionLabel: "Wersja {v}",
   appTitle: "Prognoza wynagrodzenia", navCalc: "Obliczenia",navDetails: "Szczegóły", navProfile: "Profil", navSettings: "Ustawienia",
   netHint: "do wypłaty", secBase: "Wynagrodzenie podstawowe", secBase2: "Wynagrodzenie i premie", secNight: "Zmiany nocne i weekendy",
   secVac: "Urlop", secBlood: "Nieobecność usprawiedliwiona", secL4: "Zwolnienie L4", secTotals: "Podsumowanie", secStats: "Parametry miesiąca",
@@ -106,7 +106,7 @@ Object.assign(dict.uk, {
   errNetwork: "Немає підключення до мережі", errTooMany: "Забагато спроб, спробуйте пізніше",
   nightCarryOut: "Остання нічна зміна переходить у наступний місяць (тут 2 год)", nightCarryIn: "Нічна зміна з попереднього місяця (+6 год)",
   hintNightCarryAuto: "Увімкнено за попереднім місяцем", infoNightCarry: "Перехідні нічні години",
-  profExtraDeduction: "Додаткове відрахування, zł/міс.", hintExtraDeduction: "Наприклад, додаткове страхування",
+  profExtraDeduction: "Додаткове відрахування, zł/міс.", 
   infoDeduction: "Додаткове відрахування", minWageUnknown: "Мінімалка на {year} ще невідома — використано {sum} за {knownYear}",
   toastNextCarryIn: "Наступний місяць уже збережено — увімкни в ньому «Нічна зміна з попереднього місяця (+6 год)»",
   bonusTotal: "Премія", hintBonusConverted: "Премію цього місяця перераховано з двох старих полів — перевір відсоток",
@@ -154,7 +154,7 @@ Object.assign(dict.pl, {
   errNetwork: "Brak połączenia z siecią", errTooMany: "Zbyt wiele prób, spróbuj później",
   nightCarryOut: "Ostatnia nocna zmiana przechodzi na następny miesiąc (tu 2 godz.)", nightCarryIn: "Nocna zmiana z poprzedniego miesiąca (+6 godz.)",
   hintNightCarryAuto: "Włączone na podstawie poprzedniego miesiąca", infoNightCarry: "Przechodnie godziny nocne",
-  profExtraDeduction: "Dodatkowe potrącenie, zł/mies.", hintExtraDeduction: "Np. dodatkowe ubezpieczenie",
+  profExtraDeduction: "Dodatkowe potrącenie, zł/mies.", 
   infoDeduction: "Dodatkowe potrącenie", minWageUnknown: "Płaca minimalna na {year} nie jest jeszcze znana — użyto {sum} z {knownYear}",
   toastNextCarryIn: "Następny miesiąc jest już zapisany — włącz w nim «Nocna zmiana z poprzedniego miesiąca (+6 godz.)»",
   bonusTotal: "Premia", hintBonusConverted: "Premię tego miesiąca przeliczono z dwóch starych pól — sprawdź procent",
