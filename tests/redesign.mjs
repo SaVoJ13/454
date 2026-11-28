@@ -30,6 +30,10 @@ for (const id of ['profUnder26', 'profPpk']) assert.ok(new RegExp(`<button type=
 assert.ok(!/<select/.test(profile), 'у профілі немає випадних списків «Так / Ні»');
 assert.ok(!/<select[^>]*>\s*<option value="no"/.test(html), 'вибір так/ні ніде не лишився');
 assert.equal((profile.match(/class="tile(?: tile-sw)?"/g) || []).length, 4, 'сітка налаштувань 2×2');
+// 1.25.1: поле «Назва» без прикладу-підказки
+const nameInput = html.match(/<input[^>]*id="profileName"[^>]*>/)[0];
+assert.ok(!/placeholder|data-i18n-ph/.test(nameInput), `поле назви без підказки: ${nameInput}`);
+assert.ok(!/profileNamePhNew/.test(html + app + read('js/i18n.js')), 'ключа прикладу більше немає');
 const order = ['id="profilesLocal"', 'data-i18n="secProfile"', 'id="profileNameRow"', 'data-i18n="secSettings"', 'class="tiles"', 'id="profileFoot"'].map(k => profile.indexOf(k));
 assert.ok(order.every((v, i) => v > 0 && (i === 0 || v > order[i - 1])), `порядок у профілі: ${order}`);
 assert.ok(profile.indexOf('id="btn-profile-delete"') < profile.indexOf('id="btn-save-profile"'), '«Видалити профіль» ліворуч від «Зберегти»');
