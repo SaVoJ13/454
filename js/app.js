@@ -9,8 +9,10 @@ import { saveMonthCache, loadMonthCache, clearMonthCache, listMonthCache } from 
 import { pitBaseOf, pitExtra, yearToDate } from './pit.js';
 import { collectPeriodStats, readGuestRecords, availableYears, normalizePeriod } from './stats.js';
 import { credentialsAvailable, getSavedLogin, offerSaveLogin } from './credentials.js';
+import { buildBackup, backupFileName, isBackupFileName, parseBackup, backupSummary, importAsNew, importReplace, byteLength, MAX_BYTES } from './backup.js';
+import { isNativeApp, shareTextFile, cleanSharedFiles } from './nativefile.js';
 import { drawIncomeChart, drawMixChart, drawMixLegend } from './charts.js';
-import { ensureProfiles, activeProfile, displayName, profileStorage, createProfile, renameProfile, deleteProfile, setActiveProfile, checkName, isFirstRun, DEFAULT_ID, DEFAULT_APP, appNameFor, setProfileCloud, createCloudProfile, removeOnlyProfile } from './profiles.js';
+import { ensureProfiles, readProfiles, activeProfile, displayName, profileStorage, createProfile, renameProfile, deleteProfile, setActiveProfile, checkName, isFirstRun, DEFAULT_ID, DEFAULT_APP, appNameFor, setProfileCloud, createCloudProfile, removeOnlyProfile } from './profiles.js';
 
 /* Лише для тестів: tests/cloud.mjs підставляє фейковий Firebase і короткий таймаут. У браузері не задано. */
 const TEST = globalThis.__salaryTest || {};
@@ -99,7 +101,7 @@ const sessionExpired = c => !!c && !!cloudApi && knownSessions.has(c.appName) &&
 
 window.addEventListener('online', () => { initCloud(); });
 
-const NON_MONTH_IDS = new Set(['langUk', 'langPl', 'themeSwitch', 'email', 'password', 'deletePassword', 'profBaseSalary', 'profUnder26', 'profPpk', 'profExtraDeduction', 'profileName']);
+const NON_MONTH_IDS = new Set(['langUk', 'langPl', 'themeSwitch', 'email', 'password', 'deletePassword', 'profBaseSalary', 'profUnder26', 'profPpk', 'profExtraDeduction', 'profileName', 'backupFile']);
 const MIN_WAGE_ID = 'minWage';       // поля «Параметрів» minWage2028… створюються за потреби
 const isMonthField = el => !NON_MONTH_IDS.has(el.id) && !el.id.startsWith(MIN_WAGE_ID);
 
@@ -1792,6 +1794,7 @@ function renderProfiles() {
   if (!kind && (nameInput.dataset.profileId !== profiles.active || active.autoName)) nameInput.value = profileLabel(active);
   nameInput.dataset.profileId = kind ? '' : profiles.active;
   renderWho();
+  renderBackup();
 }
 
 /* Під назвою застосунку в шапці: назва активного профілю (на першому запуску — нічого). */
@@ -2264,6 +2267,136 @@ function paintStats() {
 document.querySelectorAll('#periodPills .pill').forEach(btn => btn.addEventListener('click', () => setStatsMode(btn.dataset.mode)));
 
 
+/* РЕЗЕРВНА КОПІЯ («Параметри»; формат і перевірки — js/backup.js). Збереження: вибір «усі / поточний» і попередження →
+   файл (Android — вікно «Поділитися», у браузері — завантаження). Відновлення: файл → перевірка → перегляд → «Додати як нові
+   профілі» або, після окремого підтвердження, «Замінити всі дані». До цієї кнопки на телефоні нічого не змінюється.
+   Нагадувань про копію немає. */
+const backup = { loaded: null, step: null, note: null, busy: false };   // loaded — перевірений вміст вибраного файла
+const backupEl = id => document.getElementById(id);
+
+function renderBackup() {
+  const t = dict[currentLang], b = backup;
+  const only = backupEl('backupOnlyCurrent').getAttribute('aria-checked') === 'true';
+  for (const [id, step] of [['backupSave', 'save'], ['backupPreview', 'preview'], ['backupConfirm', 'confirm']]) backupEl(id).classList.toggle('hidden', b.step !== step);
+  backupEl('backupScopeState').textContent = only ? `${t.backupOne}: ${profileLabel(activeProfile(profiles))}` : t.backupAll;
+  const cloud = (only ? [activeProfile(profiles)] : profiles.list).filter(p => p.cloud).map(profileLabel);
+  backupEl('backupCloudNote').classList.toggle('hidden', !cloud.length);
+  backupEl('backupCloudNote').textContent = cloud.length ? t.backupCloudNote.replace('{names}', () => cloud.join(', ')) : '';
+  if (b.loaded) {
+    const s = backupSummary(b.loaded);
+    backupEl('backupSummary').textContent = t.backupSummary.replace('{profiles}', s.profiles).replace('{months}', s.months);
+    backupEl('backupNames').textContent = t.backupNames.replace('{names}', () => s.names.join(', '));
+  }
+  backupEl('btn-backup-apply').textContent = switchOn('backupReplace') ? t.btnBackupReplace : t.btnBackupAdd;
+  const message = backupEl('backupMessage');
+  message.classList.toggle('hidden', !b.note);
+  message.classList.toggle('error', !!b.note?.error);
+  message.textContent = b.note ? b.note.parts.map(([key, values = {}]) => Object.entries(values)
+    .reduce((text, [name, value]) => text.replace(`{${name}}`, () => value), t[key])).join(' ') : '';
+}
+
+/* Новий крок (null — усе згорнуто) і повідомлення під ним; поза кроками вибраний файл забувається. */
+function showBackup(step, note = null) {
+  const b = backup;
+  b.step = step; b.note = note;
+  if (!step) b.loaded = null;
+  renderBackup();
+}
+const backupError = key => showBackup(null, { parts: [[key]], error: true });
+
+async function saveBackupFile() {
+  const b = backup;
+  if (b.busy) return;
+  b.busy = true;
+  try {
+    const scope = switchOn('backupOnlyCurrent') ? 'profile' : 'all', now = new Date();
+    let made;
+    try {
+      made = buildBackup(localStorage, { scope, profileId: profiles.active, appVersion: globalThis.APP_VERSION || '', now, autoName: dict[currentLang].profileDefaultName });
+    } catch (e) { return backupError('backupSaveErr'); }
+    const left = made.skipped.length ? [['backupSkipped', { names: made.skipped.join(', ') }]] : [];
+    if (!made.backup.profiles.length) return showBackup(null, { parts: [['backupNothing'], ...left], error: true });
+    const file = backupFileName(made.backup, now), text = JSON.stringify(made.backup, null, 1);
+    if (byteLength(text) > MAX_BYTES) return backupError('backupSaveErr');     // такий файл не прийняло б відновлення
+    if (isNativeApp()) {
+      await cleanSharedFiles(isBackupFileName);
+      const result = await shareTextFile(file, text);
+      if (result === 'cancelled') return showBackup(b.loaded ? 'preview' : null);
+      if (result !== 'shared') return backupError('backupSaveErr');
+    } else {
+      try { downloadTextFile(file, text); } catch (e) { return backupError('backupSaveErr'); }
+    }
+    // «Спершу зберегти копію» перед заміною: після збереження — знову перегляд вибраного файла
+    showBackup(b.loaded ? 'preview' : null, { parts: [['backupDone', { file }], ...left] });
+  } finally { b.busy = false; }
+}
+
+/* Звичайне завантаження в браузері: <a download> з Blob (CSP для цього не змінюється). */
+function downloadTextFile(name, text) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.setAttribute('href', url);
+  link.setAttribute('download', name);
+  appBody.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+async function readBackupFile() {
+  const input = backupEl('backupFile'), file = input.files && input.files[0];
+  if (!file) return;
+  showBackup(null);
+  let text;
+  try {
+    if (file.size > MAX_BYTES) return backupError('backupErrSize');       // великий файл навіть не читаємо
+    text = await file.text();
+  } catch (e) { return backupError('backupErrRead'); }
+  finally { input.value = ''; }                                          // той самий файл можна вибрати ще раз
+  const parsed = parseBackup(text);
+  if (!parsed.ok) return backupError(`backupErr${parsed.error[0].toUpperCase()}${parsed.error.slice(1)}`);
+  backup.loaded = parsed.backup;
+  setSwitch('backupReplace', false);
+  showBackup('preview');
+}
+
+async function applyBackup(replace) {
+  const b = backup, loaded = b.loaded;
+  if (!loaded || b.busy || firstRun) return;
+  if (busyApp || pending || leaving) return showToast(dict[currentLang].backupBusy);
+  // незбережений місяць підключеного профілю записується так само, як перед перемиканням профілю
+  if (monthDirty() && !(await saveBeforeLeaving({ canSkip: true }))) return;
+  if (b.loaded !== loaded || b.busy || busyApp || pending) return;
+  b.busy = true;
+  try {
+    const options = { suffix: dict[currentLang].backupSuffix };
+    let result;
+    try { result = replace ? importReplace(localStorage, loaded, options) : importAsNew(localStorage, loaded, options); }
+    catch (e) { return backupError('backupErrWrite'); }
+    setUserMinWages(readUserMinWages(localStorage));
+    const parts = [[replace ? 'backupReplaced' : 'backupAdded', { n: result.added }]];
+    if (result.keptWages?.length) parts.push(['backupKeptWages', { years: result.keptWages.join(', ') }]);
+    showBackup(null, { parts });
+    if (replace) { consentMissing.clear(); consentPrompted.clear(); }
+    carryInWarned.clear();
+    renderMinWageSettings();
+    await applyProfiles(readProfiles(localStorage), { force: true });     // перемальовуємо все без перезапуску
+  } finally { b.busy = false; }
+}
+
+backupEl('btn-backup-save').addEventListener('click', () => { setSwitch('backupOnlyCurrent', false); showBackup('save'); });
+backupEl('backupOnlyCurrent').addEventListener('click', () => { setSwitch('backupOnlyCurrent', !switchOn('backupOnlyCurrent')); renderBackup(); });
+backupEl('btn-backup-do').addEventListener('click', saveBackupFile);
+backupEl('btn-backup-save-cancel').addEventListener('click', () => showBackup(backup.loaded ? 'preview' : null));
+backupEl('btn-backup-restore').addEventListener('click', () => { showBackup(null); backupEl('backupFile').click(); });
+backupEl('backupFile').addEventListener('change', readBackupFile);
+backupEl('backupReplace').addEventListener('click', () => { setSwitch('backupReplace', !switchOn('backupReplace')); renderBackup(); });
+backupEl('btn-backup-apply').addEventListener('click', () => (switchOn('backupReplace') ? showBackup('confirm') : applyBackup(false)));
+backupEl('btn-backup-cancel').addEventListener('click', () => showBackup(null));
+backupEl('btn-backup-first').addEventListener('click', () => { setSwitch('backupOnlyCurrent', false); showBackup('save'); });
+backupEl('btn-backup-replace-yes').addEventListener('click', () => applyBackup(true));
+backupEl('btn-backup-replace-no').addEventListener('click', () => showBackup('preview'));
+
 // Повідомлення про нову версію: js/sw-register.js диспатчить подію, коли новий service worker перейняв керування
 const updateBanner = document.getElementById('update-banner');
 window.addEventListener('salary:update-ready', () => updateBanner.classList.remove('hidden'));
@@ -2275,6 +2408,7 @@ window.setLang(currentLang);
 switchPage(1);
 if (firstRun) setFirstRun(true);
 showActiveProfile().finally(() => initCloud());
+cleanSharedFiles(isBackupFileName);                    // копії, віддані раніше через «Поділитися»
 
 /* --- СВАЙП-НАВІГАЦІЯ МІЖ ВІКНАМИ --- */
 let touchStartX = 0, touchStartY = 0;

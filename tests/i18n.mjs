@@ -21,4 +21,12 @@ for (const m of app.matchAll(/dict\[currentLang\]\.(\w+)/g)) used.add(m[1]);
 const missing = [...used].filter(k => !uk.has(k));
 assert.deepEqual(missing, [], `Ключі без перекладу: ${missing}`);
 
+// 1.24.0: орієнтовність суми — окремий рядок у «Про застосунок», тексти затверджені власником
+assert.equal(dict.pl.aboutDisclaimer, 'Wynik ma charakter orientacyjny i nie zastępuje paska wypłaty.');
+assert.equal(dict.uk.aboutDisclaimer, 'Результат орієнтовний і не замінює розрахунковий лист.');
+const about = html.slice(html.indexOf('data-i18n="secAbout"'), html.indexOf('id="appVersion"'));
+assert.ok(about.includes(`data-i18n="aboutDisclaimer">${dict.uk.aboutDisclaimer}<`), 'рядок орієнтовності в «Про застосунок»');
+// усі ключі повідомлень копії, які app.js складає з коду помилки, є в обох мовах
+for (const error of ['Size', 'Json', 'Format', 'Version', 'Invalid', 'Empty', 'Read', 'Write']) assert.ok(dict.uk[`backupErr${error}`] && dict.pl[`backupErr${error}`], `backupErr${error}`);
+
 console.log(`OK: i18n (${uk.size} ключів, ${used.size} використано)`);

@@ -61,6 +61,10 @@ for (const page of PAGES) assert.ok(!/РОЗРОБНИКА/.test(read(page)), `$
 for (const need of ['„Wycofaj zgodę na dane o zdrowiu”', "«Відкликати згоду на дані про здоров'я»", 'nie wycofuje zgody', 'згоду не відкликає'])
   assert.ok(priv.includes(need), `privacy.html без: ${need}`);
 
+// 1.24.0: файл копії й автокопія Android — в обох мовах
+for (const need of ['nie jest on zaszyfrowany', 'він не зашифрований', 'kopia zapasowa Androida', 'автокопія Android', 'nie trafia zalogowanie do konta', 'не потрапляє вхід в акаунт', 'nie mamy do niej dostępu', 'не маємо до неї доступу', 'nie są wysyłane do nas', 'нам не надсилаються'])
+  assert.ok(priv.includes(need), `privacy.html без: ${need}`);
+
 // посилання «написати листа» підставляє саме ту тему, що названа в тексті
 assert.deepEqual([...del.matchAll(/[?]subject=([^"]+)/g)].map(m => decodeURIComponent(m[1])), Array(2).fill('Usunięcie konta / Видалення акаунта'));
 

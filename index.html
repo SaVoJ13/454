@@ -188,7 +188,30 @@
 <div id="minWageFields"></div>
 <p class="card-sub hidden" id="minWageAllKnown"></p>
 <p class="card-sub" data-i18n="minWagePriority">Офіційна сума з оновлення застосунку завжди має перевагу над введеною вручну.</p></section>
+<section class="card" id="backupCard"><h3 data-i18n="secBackup">Резервна копія</h3>
+<button type="button" id="btn-backup-save" class="btn" data-i18n="btnBackupSave">Зберегти копію</button>
+<div class="backup-step hidden" id="backupSave">
+<label class="field sw-row" for="backupOnlyCurrent"><span class="lab"><span class="lab-text" id="backupOnlyCurrentLabel" data-i18n="backupOnlyCurrent">Лише поточний профіль</span><small id="backupScopeState"></small></span><button type="button" role="switch" class="switch" id="backupOnlyCurrent" aria-checked="false" aria-labelledby="backupOnlyCurrentLabel"></button></label>
+<p class="card-sub backup-warn" data-i18n="backupWarning">Файл не зашифрований і містить усі введені дані, зокрема про лікарняні (L4) та донорство крові. Зберігайте його лише в надійному місці.</p>
+<p class="card-sub hidden" id="backupCloudNote"></p>
+<button type="button" id="btn-backup-do" class="btn primary" data-i18n="btnBackupFile">Зберегти файл</button>
+<button type="button" id="btn-backup-save-cancel" class="link-btn" data-i18n="profileCancel">Скасувати</button></div>
+<button type="button" id="btn-backup-restore" class="btn" data-i18n="btnBackupRestore">Відновити з файлу</button>
+<input type="file" id="backupFile" class="hidden" accept=".json,application/json">
+<div class="backup-step hidden" id="backupPreview">
+<p class="backup-summary" id="backupSummary"></p>
+<p class="card-sub" id="backupNames"></p>
+<label class="field sw-row" for="backupReplace"><span class="lab"><span class="lab-text" id="backupReplaceLabel" data-i18n="backupReplaceAll">Замінити всі дані на пристрої</span><small data-i18n="backupReplaceHint">Вимкнено — профілі з файлу додаються як нові, наявні не змінюються.</small></span><button type="button" role="switch" class="switch" id="backupReplace" aria-checked="false" aria-labelledby="backupReplaceLabel"></button></label>
+<button type="button" id="btn-backup-apply" class="btn primary">Додати як нові профілі</button>
+<button type="button" id="btn-backup-cancel" class="link-btn" data-i18n="profileCancel">Скасувати</button></div>
+<div class="backup-step hidden" id="backupConfirm" role="alertdialog" aria-labelledby="backupConfirmText">
+<p class="prof-confirm" id="backupConfirmText" data-i18n="backupReplaceWarn">Поточні локальні дані на цьому телефоні буде втрачено, лишаться тільки профілі з файлу, без підключення до хмари. Спершу збережіть копію.</p>
+<button type="button" id="btn-backup-first" class="btn primary" data-i18n="btnBackupFirst">Спершу зберегти копію</button>
+<button type="button" id="btn-backup-replace-yes" class="btn danger-fill" data-i18n="btnBackupReplaceYes">Замінити всі дані</button>
+<button type="button" id="btn-backup-replace-no" class="link-btn" data-i18n="profileCancel">Скасувати</button></div>
+<p class="card-sub backup-msg hidden" id="backupMessage" role="status"></p></section>
 <section class="card"><h3 data-i18n="secAbout">Про застосунок</h3>
+<p class="card-sub" id="aboutDisclaimer" data-i18n="aboutDisclaimer">Результат орієнтовний і не замінює розрахунковий лист.</p>
 <a class="about-link" id="linkPrivacy" href="https://savoj13.github.io/454/privacy.html" target="_blank" rel="noopener" data-i18n="linkPrivacy">Політика конфіденційності</a>
 <a class="about-link" id="linkDeleteAccount" href="https://savoj13.github.io/454/delete-account.html" target="_blank" rel="noopener" data-i18n="linkDeleteAccount">Видалення акаунта</a></section>
 <p class="app-ver" id="appVersion"></p></div></div></section>
