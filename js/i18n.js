@@ -183,7 +183,7 @@ Object.assign(dict.uk, {
   cloudLogoutNote: "Після виходу дані лишаться на телефоні.", btnLoadCloud: "Завантажити з хмари",
   ariaProfilesInfo: "Про профілі",
   profilesInfo: "Кожен профіль має свої місяці, налаштування й статистику. Дані зберігаються на цьому телефоні. Щоб зберегти їх у хмарі, натисніть хмаринку вгорі.",
-  secProfile: "Профіль", secSettings: "Налаштування", profileNameLabel: "Назва", profileNamePhNew: "Напр., Володимир",
+  secProfile: "Профіль", secSettings: "Налаштування", profileNameLabel: "Назва",
   tileRate: "Ставка, zł", tileDeduction: "Відрахування, zł/міс.", tileDeductionHint: "Напр., страхування", tileUnder26: "До 26 років", tilePpk: "PPK",
   profileDeleteBtn: "Видалити профіль", firstTitle: "Вітаємо!", firstTextA: "Дані зберігаються на телефоні. Хмара —", firstTextB: "угорі.",
   firstCreate: "Створити профіль"
@@ -199,7 +199,7 @@ Object.assign(dict.pl, {
   cloudLogoutNote: "Po wylogowaniu dane zostaną na telefonie.", btnLoadCloud: "Pobierz z chmury",
   ariaProfilesInfo: "O profilach",
   profilesInfo: "Każdy profil ma własne miesiące, ustawienia i statystyki. Dane są zapisywane na tym telefonie. Aby zapisać je w chmurze, dotknij chmurki u góry.",
-  secProfile: "Profil", secSettings: "Ustawienia", profileNameLabel: "Nazwa", profileNamePhNew: "Np. Anna",
+  secProfile: "Profil", secSettings: "Ustawienia", profileNameLabel: "Nazwa",
   tileRate: "Stawka, zł", tileDeduction: "Potrącenie, zł/mies.", tileDeductionHint: "Np. ubezpieczenie", tileUnder26: "Do 26 lat", tilePpk: "PPK",
   profileDeleteBtn: "Usuń profil", firstTitle: "Witamy!", firstTextA: "Dane są zapisywane na telefonie. Chmura —", firstTextB: "u góry.",
   firstCreate: "Utwórz profil"
