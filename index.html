@@ -194,10 +194,12 @@
 <label class="field sw-row" for="backupOnlyCurrent"><span class="lab"><span class="lab-text" id="backupOnlyCurrentLabel" data-i18n="backupOnlyCurrent">Лише поточний профіль</span><small id="backupScopeState"></small></span><button type="button" role="switch" class="switch" id="backupOnlyCurrent" aria-checked="false" aria-labelledby="backupOnlyCurrentLabel"></button></label>
 <p class="card-sub backup-warn" data-i18n="backupWarning">Файл не зашифрований і містить усі введені дані, зокрема про лікарняні (L4) та донорство крові. Зберігайте його лише в надійному місці.</p>
 <p class="card-sub hidden" id="backupCloudNote"></p>
-<button type="button" id="btn-backup-do" class="btn primary" data-i18n="btnBackupFile">Зберегти файл</button>
+<button type="button" id="btn-backup-phone" class="btn primary hidden" data-i18n="btnBackupPhone">Зберегти на телефон</button>
+<button type="button" id="btn-backup-do" class="btn primary">Зберегти файл</button>
 <button type="button" id="btn-backup-save-cancel" class="link-btn" data-i18n="profileCancel">Скасувати</button></div>
 <button type="button" id="btn-backup-restore" class="btn" data-i18n="btnBackupRestore">Відновити з файлу</button>
-<input type="file" id="backupFile" class="hidden" accept=".json,application/json">
+<p class="card-sub backup-hint" data-i18n="backupRestoreHint">Виберіть файл prognoza-kopia-….json</p>
+<input type="file" id="backupFile" class="hidden">
 <div class="backup-step hidden" id="backupPreview">
 <p class="backup-summary" id="backupSummary"></p>
 <p class="card-sub" id="backupNames"></p>
