@@ -1,17 +1,18 @@
 /* Єдина точка входу до Firebase: ініціалізація + реекспорт потрібних функцій.
-   Усі інші модулі імпортують Firebase лише звідси. */
+   Усі інші модулі імпортують Firebase лише звідси.
+   SDK 12.13.0 вбудований (js/fb-*.js, копія з npm: vendor-firebase.mjs) і з інтернету не завантажується. */
 
-import { initializeApp } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js";
-import { getAuth } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js";
-import { getFirestore } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js";
+import { initializeApp } from "./fb-app.js";
+import { getAuth } from "./fb-auth.js";
+import { getFirestore } from "./fb-firestore.js";
 
 export {
   signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail
-} from "https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js";
+} from "./fb-auth.js";
 
 export {
-  doc, setDoc, getDoc, collection, getDocs
-} from "https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js";
+  doc, setDoc, getDoc, collection, getDocs, getDocFromServer, getDocsFromServer
+} from "./fb-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAfsfF3nLzqaAJTAfp73715efQhri-SOT8",

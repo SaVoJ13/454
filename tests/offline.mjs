@@ -1,6 +1,5 @@
-/* Офлайн-тест: app.js запускається на мінімальному фейковому DOM, а імпорт Firebase з CDN
-   падає (Node не вміє https-модулі — так само, як браузер без мережі).
-   Перевіряємо, що гостьовий калькулятор усе одно працює і хмарні кнопки дають тост. */
+/* Офлайн-тест: app.js запускається на мінімальному фейковому DOM, а модуль Firebase не завантажується (з 1.22.0 SDK
+   вбудований, тож збій імітує cloudLoader). Перевіряємо, що гостьовий калькулятор усе одно працює і хмарні кнопки дають тост. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -19,7 +18,7 @@ assert.ok(!/^import[^\n]*firebase\.js/m.test(appSrc), 'app.js не має ста
 // 2. Фейковий DOM (спільний хелпер)
 const { getEl, fire, store } = installFakeDom({ groups: { '#periodPills .pill': ['pill3', 'pill6', 'pill12', 'pillYears'] } });
 ['3', '6', '12', 'years'].forEach((m, i) => { getEl(['pill3', 'pill6', 'pill12', 'pillYears'][i]).dataset.mode = m; });
-globalThis.__salaryTest = { now: new Date(2026, 9, 25, 12).getTime() };   // «сьогодні» для вкладки «Статистика»: 25.10.2026
+globalThis.__salaryTest = { cloudLoader: async () => { throw new Error('module load failed'); }, now: new Date(2026, 9, 25, 12).getTime() };   // «сьогодні» для вкладки «Статистика»: 25.10.2026
 const originalWarn = console.warn; console.warn = () => {};
 
 globalThis.APP_VERSION = '9.9.9';   // у браузері його задає js/version.js

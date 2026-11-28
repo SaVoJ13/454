@@ -271,14 +271,15 @@ assert.ok(![...store.keys()].some(k => k.startsWith('cloud_month_u_wife_')) && !
 assert.equal(morning(), '17', 'профіль лишився з даними');
 window.salaryBack();
 
-// 3l. Вихід без мережі: копія — з monthcache
+// 3l. З 1.22.0 без мережі вийти не можна (копії на телефоні неповні); з мережею — копія з сервера (докладно: monthsave.mjs)
 await open('Брат'); await select('2026-05');
-navigator.onLine = false; fc.mode.getDocs = 'fail';
 store.delete(`prof_${P.bro}__guest_month_2026-05`);
-await click('btn-cloud'); await click('btn-logout');
-navigator.onLine = true; fc.mode.getDocs = 'ok';
+navigator.onLine = false; await click('btn-cloud'); await click('btn-logout');
+assert.equal(byName('Брат').cloud.uid, 'u_bro', 'без мережі акаунт лишається'); assert.equal(session(`p_${P.bro}`), 'u_bro');
+assert.equal(toast(), `${dict.uk.toastLogoutErr}: ${dict.uk.logoutNeedNet}`);
+navigator.onLine = true; await click('btn-logout');
 assert.equal(byName('Брат').cloud, undefined);
-assert.equal(JSON.parse(store.get(`prof_${P.bro}__guest_month_2026-05`)).morningShifts, '2', 'місяць — з копії на телефоні');
+assert.equal(JSON.parse(store.get(`prof_${P.bro}__guest_month_2026-05`)).morningShifts, '2', 'місяць — із хмари');
 window.salaryBack();
 
 // 3m. Видалення підключеного профілю: інший текст, вихід, локальні ключі зникли, хмара ціла

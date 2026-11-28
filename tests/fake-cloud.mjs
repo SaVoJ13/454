@@ -4,7 +4,8 @@
 export function fakeCloud({ accounts = {} } = {}) {
   const docs = new Map(), apps = new Map(), users = new Map(Object.entries(accounts));
   const calls = { signIn: [], signUp: [], signOut: [], setDoc: [], reset: [] };
-  const mode = { getDoc: 'ok', getDocs: 'ok', setDoc: 'ok', auth: null, reset: 'ok', signOut: 'ok' };
+  // server: чи відповідає сам сервер на getDocFromServer / getDocsFromServer (вони не беруть нічого з кешу SDK)
+  const mode = { getDoc: 'ok', getDocs: 'ok', setDoc: 'ok', server: 'ok', auth: null, reset: 'ok', signOut: 'ok' };
   const fail = code => Object.assign(new Error(code), { code });
 
   const app = (name = '[DEFAULT]') => {
@@ -33,6 +34,12 @@ export function fakeCloud({ accounts = {} } = {}) {
   };
   const refOf = (db, p) => ({ appName: db.appName, path: p.join('/') });
 
+  const fromServer = read => async ref => {
+    if (mode.server === 'hang') return new Promise(() => {});
+    if (mode.server !== 'ok') throw fail('unavailable');
+    return read(ref);
+  };
+
   const stub = {
     instance: app,
     onAuthStateChanged: (auth, cb) => { auth.listeners.push(cb); queueMicrotask(() => cb(auth.currentUser)); },
@@ -58,15 +65,18 @@ export function fakeCloud({ accounts = {} } = {}) {
     setDoc: async (ref, data) => {
       calls.setDoc.push({ path: ref.path, data, appName: ref.appName });
       if (mode.setDoc === 'hang') return new Promise(() => {});
-      if (mode.setDoc !== 'ok') throw fail('unavailable');
+      if (mode.setDoc !== 'ok') throw fail(mode.setDoc === 'denied' ? 'permission-denied' : 'unavailable');
       allowed(ref);
       docs.set(ref.path, { ...docs.get(ref.path), ...data });
     },
     getDocs: async ref => {
+      if (mode.getDocs === 'empty') return { forEach() {} };        // як справжній SDK без зв'язку: порожній кеш без помилки
       if (mode.getDocs !== 'ok') throw fail('unavailable');
       allowed(ref);
       return { forEach(cb) { for (const [p, d] of docs) if (p.startsWith(ref.path + '/')) cb({ id: p.slice(ref.path.length + 1), data: () => d }); } };
     }
   };
+  stub.getDocFromServer = fromServer(stub.getDoc);
+  stub.getDocsFromServer = fromServer(stub.getDocs);
   return { stub, docs, calls, mode, app, emit, auth: name => app(name).auth };
 }

@@ -412,6 +412,7 @@ assert.deepEqual([0, 1, 2].map(cloudMark), [0, 0, 1], 'хмарка — лише
 // збереження місяця акаунта не пише в локальні профілі
 await type('morningShifts', '3');
 assert.deepEqual(localKeys(), keysBefore, 'з акаунтом локальні місяці не змінюються');
+await select('2026-11'); await select('2026-12');   // незбережене відкидаємо (інакше з 1.22.0 перемикання запише його в акаунт: monthsave.mjs)
 // перемикання на локальний профіль і назад — без входу
 await getEl('profileList').children[0].handlers.click[0](); await sleep(60);
 assert.equal(getEl('morningShifts').value, '16'); assert.equal(body.classList.contains('is-logged-in'), false); assert.equal(hidden('cloudOnly1'), true);
