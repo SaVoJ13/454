@@ -29,6 +29,11 @@ const CORE = [
   './js/charts.js',
   './js/version.js',
   './js/sw-register.js',
+  // окремі сторінки (політика конфіденційності, видалення акаунта)
+  './privacy.html',
+  './delete-account.html',
+  './css/pages.css',
+  './js/pages.js',
   // Великі іконки (512) навмисно не в прекеші: браузер бере їх сам під час встановлення PWA, а в CORE вони змусили б
   // кожне оновлення заново качати сотні КБ (прекеш іде з cache: 'reload').
   './android-chrome-192x192.png',

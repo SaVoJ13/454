@@ -188,6 +188,9 @@
 <div id="minWageFields"></div>
 <p class="card-sub hidden" id="minWageAllKnown"></p>
 <p class="card-sub" data-i18n="minWagePriority">Офіційна сума з оновлення застосунку завжди має перевагу над введеною вручну.</p></section>
+<section class="card"><h3 data-i18n="secAbout">Про застосунок</h3>
+<a class="about-link" id="linkPrivacy" href="https://savoj13.github.io/454/privacy.html" target="_blank" rel="noopener" data-i18n="linkPrivacy">Політика конфіденційності</a>
+<a class="about-link" id="linkDeleteAccount" href="https://savoj13.github.io/454/delete-account.html" target="_blank" rel="noopener" data-i18n="linkDeleteAccount">Видалення акаунта</a></section>
 <p class="app-ver" id="appVersion"></p></div></div></section>
 
 <section class="view" id="viewStats">
@@ -236,6 +239,8 @@
 <h2 class="sheet-title" id="cloudOutTitle" data-i18n="cloudOutTitle">Зберігати в хмарі</h2>
 <p class="sheet-text" id="cloudOutText">Увійдіть, щоб зберігати дані в хмарі й бачити їх на інших пристроях і на сайті.</p>
 <div class="segmented wide" role="group" data-i18n-aria="ariaAuthMode" aria-label="Вхід або реєстрація"><button type="button" id="authModeLogin" aria-pressed="true" data-i18n="authModeLogin">Вхід</button><button type="button" id="authModeRegister" aria-pressed="false" data-i18n="authModeRegister">Реєстрація</button></div>
+<label class="sw-row consent-row" for="healthConsent"><span class="lab consent-text" id="healthConsentLabel" data-i18n="healthConsentText">Погоджуюсь на зберігання в хмарі моїх даних, зокрема про лікарняні (L4) і донорство крові. Згоду можна відкликати кнопкою «Відкликати згоду на дані про здоров'я» або видаливши акаунт.</span><button type="button" role="switch" class="switch" id="healthConsent" aria-checked="false" aria-labelledby="healthConsentLabel"></button></label>
+<a class="sheet-link" id="linkHealthConsent" href="https://savoj13.github.io/454/privacy.html" target="_blank" rel="noopener" data-i18n="linkPrivacy">Політика конфіденційності</a>
 <button type="button" id="btn-saved-login" class="btn with-icon hidden"><svg aria-hidden="true" class="icon"><use href="#i-key"/></svg><span data-i18n="btnSavedLogin">Увійти зі збереженим паролем</span></button>
 <form id="loginForm" autocomplete="on" novalidate>
 <div class="stack"><label for="email" data-i18n="lblEmail">Email</label><div class="ctl"><input type="email" id="email" name="username" autocomplete="username" placeholder="Email"></div></div>
@@ -243,6 +248,7 @@
 <div class="stack"><label for="password" data-i18n="lblPwd">Пароль</label><div class="ctl pwd"><input type="password" id="password" name="password" autocomplete="current-password" data-i18n-ph="pwdPlaceholder" placeholder="Пароль"><button type="button" class="eye-btn" id="btn-pwd-eye" aria-pressed="false" aria-controls="password" aria-label="Показати пароль"><svg aria-hidden="true" class="icon ic-eye"><use href="#i-eye"/></svg><svg aria-hidden="true" class="icon ic-eye-off"><use href="#i-eye-off"/></svg></button></div></div>
 <button type="submit" id="btn-login" class="btn primary" data-i18n="btnLogin">Увійти</button>
 <button type="button" id="btn-register" class="btn primary hidden" data-i18n="btnCreateAccount">Створити акаунт</button>
+<p class="sheet-note consent"><span data-i18n="consentText">Створюючи акаунт, ви погоджуєтесь з</span> <a id="linkConsent" href="https://savoj13.github.io/454/privacy.html" target="_blank" rel="noopener" data-i18n="consentLink">політикою конфіденційності</a></p>
 <button type="button" id="btn-reset-password" class="link-btn" data-i18n="btnResetPassword">Забули пароль?</button></form>
 <button type="button" id="btn-detach" class="btn hidden" data-i18n="btnLogoutAccount">Вийти з акаунта</button>
 <p class="sheet-note hidden" id="detachOfflineHint" data-i18n="logoutNeedNet">Для виходу потрібен інтернет, щоб скопіювати всі дані на телефон.</p>
@@ -266,6 +272,44 @@
 <button type="button" id="btn-logout" class="btn" data-i18n="btnLogoutAccount">Вийти з акаунта</button>
 <p class="sheet-note hidden" id="logoutOfflineHint" data-i18n="logoutNeedNet">Для виходу потрібен інтернет, щоб скопіювати всі дані на телефон.</p>
 <p class="sheet-note" id="logoutNote" data-i18n="cloudLogoutNote">Після виходу дані лишаться на телефоні.</p>
+<button type="button" id="btn-revoke" class="link-btn quiet" data-i18n="btnRevoke">Відкликати згоду на дані про здоров'я</button>
+<button type="button" id="btn-delete-account" class="link-btn danger" data-i18n="btnDeleteAccount">Видалити акаунт і дані в хмарі</button>
+<a class="sheet-link" id="linkDeleteHow" href="https://savoj13.github.io/454/delete-account.html" target="_blank" rel="noopener" data-i18n="deleteHowElse">Як ще видалити акаунт</a>
+</div>
+<div id="consent-container" class="hidden">
+<div class="sheet-ico"><svg aria-hidden="true" class="icon"><use href="#i-cloud"/></svg></div>
+<h2 class="sheet-title" id="consentTitle" data-i18n="consentTitle">Потрібна згода</h2>
+<p class="sheet-text" data-i18n="healthConsentText">Погоджуюсь на зберігання в хмарі моїх даних, зокрема про лікарняні (L4) і донорство крові. Згоду можна відкликати кнопкою «Відкликати згоду на дані про здоров'я» або видаливши акаунт.</p>
+<p class="sheet-text" data-i18n="consentBlocked">Поки згоди немає, дані в хмару не зберігаються.</p>
+<a class="sheet-link" id="linkConsentStep" href="https://savoj13.github.io/454/privacy.html" target="_blank" rel="noopener" data-i18n="linkPrivacy">Політика конфіденційності</a>
+<button type="button" id="btn-consent-agree" class="btn primary" data-i18n="consentAgree">Погоджуюсь</button>
+<button type="button" id="btn-consent-disconnect" class="btn" data-i18n="consentDisconnect">Відключити від хмари</button>
+<p class="sheet-note hidden" id="consentOfflineHint" data-i18n="logoutNeedNet">Для виходу потрібен інтернет, щоб скопіювати всі дані на телефон.</p>
+<button type="button" id="btn-consent-revoke" class="link-btn quiet" data-i18n="btnRevoke">Відкликати згоду на дані про здоров'я</button>
+<button type="button" id="btn-consent-delete" class="link-btn danger" data-i18n="btnDeleteAccount">Видалити акаунт і дані в хмарі</button>
+</div>
+<div id="revoke-container" class="hidden">
+<div class="sheet-ico danger"><svg aria-hidden="true" class="icon"><use href="#i-cloud-off"/></svg></div>
+<h2 class="sheet-title" id="revokeTitle" data-i18n="revokeTitle">Відкликати згоду?</h2>
+<p class="sheet-text" data-i18n="revokeText">Дані про лікарняні (L4) і донорство крові буде видалено з хмари в усіх місяцях, а профіль відключено від хмари. На телефоні всі дані залишаться. Акаунт і решта даних у хмарі залишаться — підключитися знову можна пізніше.</p>
+<p class="field-error hidden" id="revokeError" role="alert"></p>
+<button type="button" id="btn-revoke-yes" class="btn danger-fill">Відкликати й видалити</button>
+<button type="button" id="btn-revoke-cancel" class="link-btn" data-i18n="profileCancel">Скасувати</button>
+<p class="sheet-note hidden" id="revokeOfflineHint" data-i18n="logoutNeedNet">Для виходу потрібен інтернет, щоб скопіювати всі дані на телефон.</p>
+</div>
+<div id="delete-container" class="hidden">
+<div class="sheet-ico danger"><svg aria-hidden="true" class="icon"><use href="#i-cloud-off"/></svg></div>
+<h2 class="sheet-title wrap" id="deleteTitle"></h2>
+<p class="sheet-text" data-i18n="deleteText">Буде назавжди видалено: акаунт, усі збережені місяці й налаштування профілю в хмарі. Це не можна скасувати.</p>
+<label class="sw-row delete-local" for="deleteLocalData"><span class="lab"><span class="lab-text" id="deleteLocalLabel" data-i18n="deleteLocalToo">Також видалити дані з цього телефона</span><small data-i18n="deleteLocalHint">Якщо вимкнено, профіль лишиться на телефоні з копією даних.</small></span><button type="button" role="switch" class="switch" id="deleteLocalData" aria-checked="false" aria-labelledby="deleteLocalLabel"></button></label>
+<div class="stack"><label for="deletePassword" data-i18n="deletePasswordLabel">Пароль для підтвердження</label><div class="ctl"><input type="password" id="deletePassword" autocomplete="current-password"></div></div>
+<p class="field-error hidden" id="deletePasswordError" role="alert"></p>
+<button type="button" id="btn-delete-saved" class="btn with-icon hidden"><svg aria-hidden="true" class="icon"><use href="#i-key"/></svg><span data-i18n="btnUseSavedPwd">Підставити збережений пароль</span></button>
+<p class="field-error hidden" id="deleteError" role="alert"></p>
+<button type="button" id="btn-delete-forever" class="btn danger-fill">Видалити назавжди</button>
+<button type="button" id="btn-delete-cancel" class="link-btn" data-i18n="profileCancel">Скасувати</button>
+<p class="sheet-note hidden" id="deleteOfflineHint" data-i18n="deleteNeedNet">Для видалення акаунта потрібен інтернет.</p>
+<a class="sheet-link" href="https://savoj13.github.io/454/delete-account.html" target="_blank" rel="noopener" data-i18n="deleteHowElse">Як ще видалити акаунт</a>
 </div>
 </section>
 

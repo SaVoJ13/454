@@ -91,12 +91,13 @@ await fire(getEl('btn-cloud'), 'click');
 assert.equal(getEl('cloudSheet').classList.contains('hidden'), false, 'кнопка хмари відкриває панель');
 cloud.set(monthPath, { baseSalary: '6100', morningShifts: '10', nightShifts: '4' });
 getEl('email').value = 'user@example.com'; getEl('password').value = 'secret-123';
+getEl('healthConsent').attrs['aria-checked'] = 'true';   // 1.23.1: вхід і реєстрація — лише з увімкненою згодою (tests/consent.mjs)
 await getEl('loginForm').handlers.submit[0]({ preventDefault() {} }); await sleep(60);
 assert.deepEqual(fc.calls.signIn.map(c => c.appName), [APP], 'вхід — в екземпляр профілю');
 assert.equal(body.classList.contains('first-run'), false, 'вхід закриває перший запуск');
 assert.equal(getEl('page1').classList.contains('active'), true, 'після входу — «Розрахунок»');
 assert.deepEqual(JSON.parse(store.get('profiles_v1')).list.map(p => [p.id, p.name, p.cloud]), [['default', 'user', { uid: 'u1', email: 'user@example.com', appName: APP }]], 'перший запуск: профіль акаунта з назвою з email');
-assert.equal(fc.calls.setDoc.length, 0, 'вхід на наявний акаунт нічого не пише в хмару');
+assert.deepEqual(fc.calls.setDoc.map(w => [w.path, Object.keys(w.data)]), [['users/u1/profile/userProfile', ['healthConsent']]], 'вхід на наявний акаунт пише в хмару лише згоду');
 assert.equal(cloudIcon(), 'ok', 'вхід і синхронізація — хмара з галочкою');
 assert.equal(getEl('auth-container').classList.contains('hidden'), true); assert.equal(getEl('sync-container').classList.contains('hidden'), false);
 assert.equal(getEl('cloudSheet').attrs['aria-labelledby'], 'cloudInTitle');

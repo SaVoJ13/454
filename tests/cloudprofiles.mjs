@@ -95,6 +95,8 @@ putCloud('u_owner', '2026-05', month(20)); fc.docs.set('users/u_owner/profile/us
 putCloud('u_wife', '2026-05', month(15)); putCloud('u_wife', '2026-06', month(16));
 fc.docs.set('users/u_wife/profile/userProfile', { ...settings, baseSalary: 7700 });
 putCloud('u_bro', '2026-05', month(2));
+// 1.23.2: згода на дані про здоров'я вже є в хмарі (tests/consent.mjs)
+for (const uid of ['u_owner']) { const p = `users/${uid}/profile/userProfile`; fc.docs.set(p, { ...fc.docs.get(p), healthConsent: { v: '2026-11-28' } }); }
 fc.auth('[DEFAULT]').currentUser = { uid: 'u_owner', email: 'owner@x.pl' };      // сесія, що лишилась від 1.20.1
 
 globalThis.__salaryTest = { cloudLoader: async () => fc.stub, saveTimeoutMs: 60, now: new Date(2026, 5, 15, 12).getTime() };
@@ -117,6 +119,7 @@ const morning = () => getEl('morningShifts').value;
 const signIn = async (email, register = false) => {
   if (register) await fire(getEl('authModeRegister'), 'click');
   getEl('email').value = email; getEl('password').value = 'secret-123';
+  getEl('healthConsent').attrs['aria-checked'] = 'true';   // 1.23.1: вхід і реєстрація — лише з увімкненою згодою (tests/consent.mjs)
   await getEl('loginForm').handlers.submit[0]({ preventDefault() {} }); await sleep(80);
 };
 const toast = () => getEl('toast').innerText;

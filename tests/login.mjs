@@ -65,7 +65,7 @@ const chip = (address, part) => findAll(getEl('knownEmailsList').children.find(c
 const boxHidden = () => getEl('knownEmails').classList.contains('hidden');
 let prevented = 0;
 const submit = async () => { for (const fn of getEl('loginForm').handlers.submit) await fn({ preventDefault: () => { prevented++; } }); };
-const fill = async (address, secret) => { email.value = address; await fire(email, 'input'); password.value = secret; };
+const fill = async (address, secret) => { email.value = address; await fire(email, 'input'); password.value = secret; getEl('healthConsent').attrs['aria-checked'] = 'true'; };   // 1.23.1: вхід і реєстрація — лише з увімкненою згодою (tests/consent.mjs)
 const logout = () => fire(getEl('btn-logout'), 'click');
 const SECRET = 'S3cret-Pass!';
 

@@ -34,6 +34,7 @@ assert.ok(gross && !gross.startsWith('0,00'), `BRUTTO має бути розра
 // 5. Кнопки хмари без мережі показують тост і не падають
 const { dict } = await import('../js/i18n.js');
 const submit = () => getEl('loginForm').handlers.submit[0]({ preventDefault() {} });
+getEl('healthConsent').attrs['aria-checked'] = 'true';   // 1.23.1: вхід і реєстрація — лише з увімкненою згодою (tests/consent.mjs)
 for (const [name, run] of [['вхід', submit], ['реєстрація', () => fire(getEl('btn-register'), 'click')]]) {
   getEl('toast').innerText = '';
   await run();

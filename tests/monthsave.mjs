@@ -24,6 +24,8 @@ fc.docs.set('users/u_a/profile/userProfile', settings);
 const profile = (id, name, uid) => ({ id, name, createdAt: '', ...(uid ? { cloud: { uid, email: `${uid.slice(2)}@x.pl`, appName: `p_${id}` } } : {}) });
 store.set('lang', 'uk');
 store.set('profiles_v1', JSON.stringify({ active: 'paaaaaa', list: [profile('paaaaaa', 'Анна', 'u_a'), profile('pbbbbbb', 'Богдан', 'u_b'), profile('default', 'Дім')] }));
+// 1.23.2: згода на дані про здоров'я вже є в хмарі (tests/consent.mjs)
+for (const uid of ['u_a','u_b','u_c','u_a2']) { const p = `users/${uid}/profile/userProfile`; fc.docs.set(p, { ...fc.docs.get(p), healthConsent: { v: '2026-11-28' } }); }
 fc.auth('p_paaaaaa').currentUser = { uid: 'u_a', email: 'a@x.pl' };
 fc.auth('p_pbbbbbb').currentUser = { uid: 'u_b', email: 'b@x.pl' };
 globalThis.__salaryTest = { cloudLoader: async () => fc.stub, saveTimeoutMs: 60, now: new Date(2026, 5, 15, 12).getTime() };
@@ -189,6 +191,7 @@ await offline(true); assert.deepEqual([getEl('btn-detach').disabled, hidden('det
 window.salaryBack();
 // повторний вхід → вихід працює
 await click('btn-cloud'); getEl('email').value = 'b@x.pl'; getEl('password').value = 'secret-1';
+getEl('healthConsent').attrs['aria-checked'] = 'true';
 await getEl('loginForm').handlers.submit[0]({ preventDefault() {} }); await sleep(80);
 assert.equal(getEl('btn-logout').disabled, false); window.salaryBack();
 
@@ -224,6 +227,7 @@ const snapshot = () => JSON.stringify([...store].filter(([k]) => /^(prof_|guest_
 const dom = () => state().list.find(p => p.name === 'Дім');
 const signInHome = async email => {
   getEl('email').value = email; getEl('password').value = 'secret-1';
+  getEl('healthConsent').attrs['aria-checked'] = 'true';
   await getEl('loginForm').handlers.submit[0]({ preventDefault() {} }); await sleep(120);
 };
 // акаунт u_c порожній, акаунт u_a має місяці; getDocs без сервера віддав би порожній кеш

@@ -7,11 +7,12 @@ import { getAuth } from "./fb-auth.js";
 import { getFirestore } from "./fb-firestore.js";
 
 export {
-  signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail
+  signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail,
+  reauthenticateWithCredential, EmailAuthProvider, deleteUser
 } from "./fb-auth.js";
 
 export {
-  doc, setDoc, getDoc, collection, getDocs, getDocFromServer, getDocsFromServer
+  doc, setDoc, getDoc, collection, getDocs, getDocFromServer, getDocsFromServer, deleteDoc, deleteField
 } from "./fb-firestore.js";
 
 const firebaseConfig = {
