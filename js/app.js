@@ -10,7 +10,7 @@ import { pitBaseOf, pitExtra, yearToDate } from './pit.js';
 import { collectPeriodStats, readGuestRecords, availableYears, normalizePeriod } from './stats.js';
 import { credentialsAvailable, getSavedLogin, offerSaveLogin } from './credentials.js';
 import { buildBackup, backupFileName, isBackupFileName, parseBackup, backupSummary, importAsNew, importReplace, byteLength, MAX_BYTES } from './backup.js';
-import { isNativeApp, shareTextFile, cleanSharedFiles } from './nativefile.js';
+import { isNativeApp, shareTextFile, canSaveToPhone, saveTextFile, cleanSharedFiles } from './nativefile.js';
 import { drawIncomeChart, drawMixChart, drawMixLegend } from './charts.js';
 import { ensureProfiles, readProfiles, activeProfile, displayName, profileStorage, createProfile, renameProfile, deleteProfile, setActiveProfile, checkName, isFirstRun, DEFAULT_ID, DEFAULT_APP, appNameFor, setProfileCloud, createCloudProfile, removeOnlyProfile } from './profiles.js';
 
@@ -2268,7 +2268,7 @@ document.querySelectorAll('#periodPills .pill').forEach(btn => btn.addEventListe
 
 
 /* РЕЗЕРВНА КОПІЯ («Параметри»; формат і перевірки — js/backup.js). Збереження: вибір «усі / поточний» і попередження →
-   файл (Android — вікно «Поділитися», у браузері — завантаження). Відновлення: файл → перевірка → перегляд → «Додати як нові
+   файл (Android — «Зберегти на телефон» або «Поділитися», у браузері — завантаження). Відновлення: файл → перевірка → перегляд → «Додати як нові
    профілі» або, після окремого підтвердження, «Замінити всі дані». До цієї кнопки на телефоні нічого не змінюється.
    Нагадувань про копію немає. */
 const backup = { loaded: null, step: null, note: null, busy: false };   // loaded — перевірений вміст вибраного файла
@@ -2287,6 +2287,10 @@ function renderBackup() {
     backupEl('backupSummary').textContent = t.backupSummary.replace('{profiles}', s.profiles).replace('{months}', s.months);
     backupEl('backupNames').textContent = t.backupNames.replace('{names}', () => s.names.join(', '));
   }
+  const toPhone = canSaveToPhone();            // лише в застосунку; у браузері одна кнопка — завантаження
+  backupEl('btn-backup-phone').classList.toggle('hidden', !toPhone);
+  backupEl('btn-backup-do').classList.toggle('primary', !toPhone);
+  backupEl('btn-backup-do').textContent = isNativeApp() ? t.btnBackupShare : t.btnBackupFile;
   backupEl('btn-backup-apply').textContent = switchOn('backupReplace') ? t.btnBackupReplace : t.btnBackupAdd;
   const message = backupEl('backupMessage');
   message.classList.toggle('hidden', !b.note);
@@ -2304,7 +2308,8 @@ function showBackup(step, note = null) {
 }
 const backupError = key => showBackup(null, { parts: [[key]], error: true });
 
-async function saveBackupFile() {
+/* toPhone — «Зберегти на телефон»; інакше «Поділитися» (застосунок) чи завантаження (браузер). */
+async function saveBackupFile(toPhone) {
   const b = backup;
   if (b.busy) return;
   b.busy = true;
@@ -2318,7 +2323,11 @@ async function saveBackupFile() {
     if (!made.backup.profiles.length) return showBackup(null, { parts: [['backupNothing'], ...left], error: true });
     const file = backupFileName(made.backup, now), text = JSON.stringify(made.backup, null, 1);
     if (byteLength(text) > MAX_BYTES) return backupError('backupSaveErr');     // такий файл не прийняло б відновлення
-    if (isNativeApp()) {
+    if (toPhone) {
+      const result = await saveTextFile(file, text);
+      if (result === 'cancelled') return showBackup(b.loaded ? 'preview' : null);
+      if (result !== 'saved') return backupError('backupPhoneErr');
+    } else if (isNativeApp()) {
       await cleanSharedFiles(isBackupFileName);
       const result = await shareTextFile(file, text);
       if (result === 'cancelled') return showBackup(b.loaded ? 'preview' : null);
@@ -2327,7 +2336,8 @@ async function saveBackupFile() {
       try { downloadTextFile(file, text); } catch (e) { return backupError('backupSaveErr'); }
     }
     // «Спершу зберегти копію» перед заміною: після збереження — знову перегляд вибраного файла
-    showBackup(b.loaded ? 'preview' : null, { parts: [['backupDone', { file }], ...left] });
+    const done = toPhone ? ['backupSaved'] : ['backupDone', { file }];     // шлях вибраного місця система не повідомляє
+    showBackup(b.loaded ? 'preview' : null, { parts: [done, ...left] });
   } finally { b.busy = false; }
 }
 
@@ -2386,7 +2396,8 @@ async function applyBackup(replace) {
 
 backupEl('btn-backup-save').addEventListener('click', () => { setSwitch('backupOnlyCurrent', false); showBackup('save'); });
 backupEl('backupOnlyCurrent').addEventListener('click', () => { setSwitch('backupOnlyCurrent', !switchOn('backupOnlyCurrent')); renderBackup(); });
-backupEl('btn-backup-do').addEventListener('click', saveBackupFile);
+backupEl('btn-backup-phone').addEventListener('click', () => saveBackupFile(true));
+backupEl('btn-backup-do').addEventListener('click', () => saveBackupFile(false));
 backupEl('btn-backup-save-cancel').addEventListener('click', () => showBackup(backup.loaded ? 'preview' : null));
 backupEl('btn-backup-restore').addEventListener('click', () => { showBackup(null); backupEl('backupFile').click(); });
 backupEl('backupFile').addEventListener('change', readBackupFile);
