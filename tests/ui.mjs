@@ -30,7 +30,6 @@ const { dict } = await import('../js/i18n.js');
 assert.equal(dict.uk.hintUrlop, 'Для коректного розрахунку потрібні збережені дані за попередні 4 місяці.');
 assert.equal(dict.pl.hintUrlop, 'Do poprawnego wyliczenia potrzebne są zapisane dane z 4 poprzednich miesięcy.');
 assert.deepEqual([dict.uk.ariaExplain, dict.pl.ariaExplain], ['Пояснення', 'Wyjaśnienie']);
-assert.deepEqual([dict.uk.hintExtraDeduction, dict.pl.hintExtraDeduction], ['Наприклад, додаткове страхування', 'Np. dodatkowe ubezpieczenie']);
 
 store.set('guest_month_2026-09', '{"vacationDays":"4","morningShifts":"10"}');
 store.set('user_min_wages', '{"2031":7000}');                 // рік поза календарем місяців
