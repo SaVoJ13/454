@@ -11,7 +11,7 @@ const read = p => readFileSync(join(root, p), 'utf8');
 const PAGES = ['privacy.html', 'delete-account.html'];
 const SITE = 'https://savoj13.github.io/454/';
 const EMAIL = 'appvsdeveloper@gmail.com';
-const DEVELOPER = "ІМ'Я_РОЗРОБНИКА";                    // заповнює власник: змінити тут і на обох сторінках
+const DEVELOPER = 'Volodymyr Saveliev';
 const DATE = '2026-11-28';
 
 for (const page of PAGES) {
@@ -51,6 +51,11 @@ const del = read('delete-account.html');
 for (const need of [SITE, '30 dni', '30 днів', 'Usunięcie konta / Видалення акаунта', 'Usuń konto i dane w chmurze', 'Видалити акаунт і дані в хмарі', 'Firebase Authentication']) assert.ok(del.includes(need), `delete-account.html без: ${need}`);
 const priv = read('privacy.html');
 for (const need of ['art. 6 ust. 1 lit. b', 'Cloud Firestore', 'https://policies.google.com/privacy', 'https://firebase.google.com/support/privacy', 'PUODO', 'L4', '16 roku życia', '16 років', 'href="delete-account.html#pl"', 'href="delete-account.html#uk"']) assert.ok(priv.includes(need), `privacy.html без: ${need}`);
+
+// 1.23.1: розташування даних, явна згода на дані про здоров'я, листування; заповнювачів не лишилось
+for (const need of ['eur3', 'art. 9 ust. 2 lit. a', 'art. 6 ust. 1 lit. c i f', 'standardowych klauzul umownych', 'стандартних договірних умов', 'Jak wycofać zgodę', 'Як відкликати згоду', 'do 1 roku', 'до 1 року', 'w ciągu 30 dni', 'протягом 30 днів'])
+  assert.ok(priv.includes(need), `privacy.html без: ${need}`);
+for (const page of PAGES) assert.ok(!/РОЗРОБНИКА/.test(read(page)), `${page}: лишився заповнювач імені`);
 
 // посилання «написати листа» підставляє саме ту тему, що названа в тексті
 assert.deepEqual([...del.matchAll(/[?]subject=([^"]+)/g)].map(m => decodeURIComponent(m[1])), Array(2).fill('Usunięcie konta / Видалення акаунта'));

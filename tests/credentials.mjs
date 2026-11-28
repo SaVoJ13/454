@@ -57,11 +57,13 @@ await import('../js/app.js');
 await sleep(80);
 
 const hidden = id => getEl(id).classList.contains('hidden');
-const click = async id => { await fire(getEl(id), 'click'); await sleep(60); };
+const click = async id => { if (id === 'btn-saved-login') getEl('healthConsent').attrs['aria-checked'] = 'true';   // 1.23.1: вхід і реєстрація — лише з увімкненою згодою (tests/consent.mjs)
+  await fire(getEl(id), 'click'); await sleep(60); };
 const toast = () => getEl('toast').innerText;
 const clearToast = () => { getEl('toast').innerText = ''; };
 const submit = async (email, password) => {
   getEl('email').value = email; getEl('password').value = password;
+  getEl('healthConsent').attrs['aria-checked'] = 'true';
   await getEl('loginForm').handlers.submit[0]({ preventDefault() {} }); await sleep(60);
 };
 const cloudOf = () => JSON.parse(store.get('profiles_v1')).list[0].cloud;

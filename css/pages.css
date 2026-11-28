@@ -15,6 +15,7 @@ article{margin-bottom:12px;padding:4px 16px 12px;background:var(--surface);borde
 [data-lang=pl] article#uk,[data-lang=uk] article#pl{display:none}
 h1{font-size:22px;line-height:1.25;margin:14px 0 4px}
 h2{font-size:16px;line-height:1.35;margin:20px 0 4px}
+h3{font-size:15px;line-height:1.35;margin:14px 0 4px}
 p{margin:8px 0}ul,ol{margin:8px 0;padding-left:22px}li{margin:4px 0}
 a{color:var(--primary);text-underline-offset:3px}a:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 .meta{color:var(--text-muted);font-size:13px}

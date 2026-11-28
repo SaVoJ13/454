@@ -149,6 +149,12 @@ const guestMonthKey = monthVal => `guest_month_${monthVal}`;
 const parseSettings = raw => { try { const v = JSON.parse(raw); return v && typeof v === 'object' ? v : null; } catch (e) { return null; } };
 const accountProfileKey = uid => `user_profile_${uid}`;
 const accountProfileRef = (c) => doc(dbOf(c), "users", c.uid, "profile", "userProfile");
+/* Налаштування з документа профілю акаунта — без запису згоди; null, якщо їх там немає (документ може містити лише згоду). */
+function settingsOf(snap) {
+  if (!snap.exists()) return null;
+  const { healthConsent, ...settings } = snap.data();
+  return Object.keys(settings).length ? settings : null;
+}
 
 async function loadProfile() {
   const gen = profileGen, c = activeCloud();
@@ -160,8 +166,9 @@ async function loadProfile() {
       try {
         const snap = await getDoc(accountProfileRef(c));
         if (gen !== profileGen) return;
-        if (snap.exists()) {
-          next = { ...next, ...snap.data() };
+        const saved = settingsOf(snap);
+        if (saved) {
+          next = { ...next, ...saved };
           localStorage.setItem(key, JSON.stringify(next));
         } else if (!fromCopy()) next = NEW_PROFILE();     // у хмарі профілю ще немає й копії теж — як новий: відрахування 0
       } catch (e) { if (gen !== profileGen) return; fromCopy(); }
@@ -246,7 +253,10 @@ async function saveProfileForm() {
   let profileCloudFailed = false;
   if (c) {
     if (!liveUser(c)) profileCloudFailed = true;
-    else try { await withTimeout(setDoc(accountProfileRef(c), userProfile, { merge: true }), SAVE_TIMEOUT_MS()); } catch (e) { profileCloudFailed = true; }
+    else if (!hasConsent(c.uid) && (await consentState(c)) !== 'yes') {        // без згоди в хмару не пишемо
+      profileCloudFailed = true;
+      if (consentNeeded(c)) openCloudSheet();
+    } else try { await withTimeout(setDoc(accountProfileRef(c), userProfile, { merge: true }), SAVE_TIMEOUT_MS()); } catch (e) { profileCloudFailed = true; }
   }
   if (gen !== profileGen) return;
   const monthVal = document.getElementById('monthSelect').value;
@@ -558,6 +568,7 @@ async function showActiveProfile() {
   if (gen !== profileGen) return;
   calculateSalary();
   resetStatsView();
+  checkConsent();                                      // без очікування: відповідь сервера може прийти пізніше
 }
 
 /* Інше джерело даних (вхід, вихід, інший профіль) — вибір періоду статистики починаємо заново. */
@@ -598,6 +609,13 @@ async function saveMonth() {
     markSync(false, c.uid); return failed(t.toastSaveOffline, t.errNetwork, true);
   }
   if (loadedUid !== c.uid) return failed(t.toastStillLoading);
+  if (!hasConsent(c.uid)) {
+    const consent = await consentState(c);
+    if (cloudUid() !== c.uid || loadedUid !== c.uid) return failed(t.toastStillLoading);   // поки читали, змінився профіль
+    if (consent === 'no') { openCloudSheet(); return failed(t.toastSaveNoConsent, t.consentReason); }
+    if (consent !== 'yes') { markSync(false, c.uid); return failed(t.toastSaveOffline, t.errNetwork, true); }
+    return saveMonth();                                // місяць у полях міг змінитись — починаємо спочатку
+  }
   const saveBtns = document.querySelectorAll('[data-sync-up]');
   saveBtns.forEach(b => { b.disabled = true; });
   const rev = editRev, data = collectMonthData({ updatedAt: new Date().toISOString() });
@@ -648,6 +666,7 @@ let pending = null;              // підключення, що чекає ви
 
 async function authenticate(register, { fromSaved = false } = {}) {
   if (busyApp) return;
+  if (!consentChecked()) return showToast(dict[currentLang].consentRequired, 6000);
   if (!(await initCloud())) return showToast(dict[currentLang].toastOffline);
   const email = document.getElementById('email').value, password = document.getElementById('password');
   const first = firstRun, profile = first ? null : activeProfile(profiles);
@@ -670,7 +689,10 @@ async function authenticate(register, { fromSaved = false } = {}) {
     if (!fromSaved) offerSaveLogin(user.email || normalizeEmail(email), password.value);
     if (register) showToast(dict[currentLang].toastRegOk);
     password.value = '';
-    if (existing) { busyApp = null; await showActiveProfile(); return; }
+    if (existing) {
+      try { await writeConsent(existing); } catch (e) { showToast(dict[currentLang].consentSaveErr.replace('{reason}', () => cloudReason(e)), 6000); }
+      busyApp = null; await showActiveProfile(); return;
+    }
     await connectProfile({ profileId, appName, uid: user.uid, email: user.email || '', register, first });
   } catch (e) {
     showToast((register ? dict[currentLang].toastRegErr : dict[currentLang].toastLoginErr) + authMsg(e));
@@ -685,6 +707,7 @@ async function authenticate(register, { fromSaved = false } = {}) {
 let pickingLogin = false;
 async function loginWithSaved() {
   if (busyApp || pickingLogin) return;
+  if (!consentChecked()) return showToast(dict[currentLang].consentRequired, 6000);
   const gen = profileGen;
   pickingLogin = true;
   try {
@@ -737,7 +760,7 @@ async function readAccountState(job) {
   const months = await withTimeout(readCloudMonths(job, getDocsFromServer), SAVE_TIMEOUT_MS());
   const settings = await withTimeout(getDocFromServer(accountProfileRef(job)), SAVE_TIMEOUT_MS());
   job.remoteIds = new Set(months.map(d => d.id));
-  job.hasRemoteProfile = settings.exists();
+  job.hasRemoteProfile = !!settingsOf(settings);
 }
 /* Немає відповіді хмари (таймаут чи «unavailable»), на відміну від відмови з поясненням (доступ, ліміт тощо). */
 const cloudSilent = e => !!e && (e.message === 'timeout' || e.code === 'unavailable');
@@ -755,6 +778,7 @@ async function abortConnect(job, error, { reading = false } = {}) {
 async function finishConnect(job, { upload, settings }) {
   const cloud = { uid: job.uid, email: job.email, appName: job.appName };
   try {
+    await writeConsent(cloud);                         // спершу згода, потім дані
     for (const id of upload.sort()) {
       const data = { ...job.local[id], updatedAt: job.local[id].updatedAt || new Date().toISOString() };
       await withTimeout(setDoc(doc(dbOf(cloud), "users", job.uid, "months", id), data, { merge: true }), SAVE_TIMEOUT_MS());
@@ -815,6 +839,7 @@ function renderAuthMode() {
   document.getElementById('btn-register').classList.toggle('hidden', !reg);
   document.getElementById('btn-reset-password').classList.toggle('hidden', reg);
   document.getElementById('btn-saved-login').classList.toggle('hidden', reg || !credentialsAvailable());
+  renderConsentSwitch();
 }
 const setAuthMode = mode => { authMode = mode; renderAuthMode(); };
 document.getElementById('authModeLogin').addEventListener('click', () => setAuthMode('login'));
@@ -839,7 +864,7 @@ function showLoginScreen(expired = null) {
   const email = expired ? expired.email : last;
   if (email) document.getElementById('email').value = email;
   document.getElementById('password').value = '';
-  showPassword(false); setAuthMode('login');
+  showPassword(false); setSwitch('healthConsent', false); setAuthMode('login');
   renderKnownEmails();
 }
 
@@ -900,7 +925,7 @@ async function copyAccountToProfile(profileId, c) {
   const months = await withTimeout(readCloudMonths(c, getDocsFromServer), SAVE_TIMEOUT_MS());
   const snap = await withTimeout(getDocFromServer(accountProfileRef(c)), SAVE_TIMEOUT_MS());
   // налаштувань у хмарі немає — ті, з якими профіль працював на цьому телефоні
-  let settings = snap.exists() ? snap.data() : parseSettings(localStorage.getItem(accountProfileKey(c.uid)));
+  let settings = settingsOf(snap) || parseSettings(localStorage.getItem(accountProfileKey(c.uid)));
   if (!settings && profiles.active === profileId) settings = userProfile;
   const store = profileStorage(localStorage, profileId);
   for (const { id, data } of months) if (/^\d{4}-\d{2}$/.test(id)) store.setItem(guestMonthKey(id), JSON.stringify(data));
@@ -910,6 +935,8 @@ async function copyAccountToProfile(profileId, c) {
 /* Копії акаунта на пристрої (налаштування й місяці) не мають лишатись після виходу. */
 function forgetAccountCopies(uid) {
   localStorage.removeItem(accountProfileKey(uid));
+  localStorage.removeItem(consentKey(uid));
+  consentMissing.delete(uid); consentPrompted.delete(uid);
   clearMonthCache(localStorage, uid);
 }
 
@@ -928,10 +955,17 @@ async function disconnectProfile() {
   subscribe(c.appName);
   if (!liveUser(c)) return refuse(sessionExpired(c) ? dict[currentLang].logoutNeedLogin : dict[currentLang].logoutConnecting);   // сеанс ще відновлюється
   // Незбережений місяць спершу записується в акаунт (тоді він потрапить і в копію); не вдалось — виходу немає.
-  if (monthDirty() && (!(await saveBeforeLeaving({ blockedKey: 'toastLogoutBlocked' })) || busyApp)) return;
+  // Без згоди в акаунт писати не можна: незбережений місяць потрапляє лише в копію на телефоні.
+  let phoneMonth = null;
+  if (monthDirty()) {
+    if (!hasConsent(c.uid) && (await consentState(c)) === 'no') phoneMonth = unsavedMonth();
+    else if (!(await saveBeforeLeaving({ blockedKey: 'toastLogoutBlocked' }))) return;
+    if (busyApp || activeCloud()?.uid !== c.uid) return;
+  }
   busyApp = c.appName; loggingOut = true; renderCloud();
   try {
     await copyAccountToProfile(profile.id, c);          // не вдалось скопіювати все — з акаунта не виходимо
+    keepOnPhone(profile.id, phoneMonth);
     await signOut(cloudApi.instance(c.appName).auth);
     const r = setProfileCloud(localStorage, profile.id, null);
     if (r.ok) profiles = r.state;
@@ -946,6 +980,87 @@ async function disconnectProfile() {
 }
 document.getElementById('btn-logout').addEventListener('click', disconnectProfile);
 document.getElementById('btn-detach').addEventListener('click', disconnectProfile);
+
+/* ЗГОДА НА ДАНІ ПРО ЗДОРОВ'Я (art. 9 ust. 2 lit. a RODO: L4, донорство крові). Запис — поле healthConsent = { v, at }
+   документа users/{uid}/profile/userProfile; копія на пристрої (health_consent_<uid>) — щоб не питати сервер щоразу.
+   Без згоди в хмару нічого не пишеться. Вхід і реєстрація — лише з увімкненим повзунком; профіль, підключений раніше без
+   згоди, показує панель «Потрібна згода». */
+const CONSENT_VERSION = '2026-11-28';
+const consentKey = uid => `health_consent_${uid}`;
+const hasConsent = uid => !!localStorage.getItem(consentKey(uid));
+const consentMissing = new Set();        // uid, для яких сервер відповів, що згоди немає
+const consentPrompted = new Set();       // uid, для яких панель уже відкрилась сама
+const consentNeeded = c => !!c && consentMissing.has(c.uid) && !hasConsent(c.uid);
+
+/* → 'yes' | 'no' (сервер: згоди немає) | 'unknown' (запитати немає в кого). */
+async function consentState(c) {
+  if (hasConsent(c.uid)) return 'yes';
+  const known = () => (consentMissing.has(c.uid) ? 'no' : 'unknown');
+  if (!liveUser(c) || navigator.onLine === false) return known();
+  try {
+    const snap = await withTimeout(getDocFromServer(accountProfileRef(c)), SAVE_TIMEOUT_MS());
+    const given = snap.exists() ? snap.data().healthConsent : null;
+    if (hasConsent(c.uid)) return 'yes';                // згоду дали, поки читали
+    if (given && given.v) { localStorage.setItem(consentKey(c.uid), JSON.stringify(given)); consentMissing.delete(c.uid); }
+    else consentMissing.add(c.uid);
+    renderCloud();
+    return hasConsent(c.uid) ? 'yes' : 'no';
+  } catch (e) { return known(); }
+}
+
+async function writeConsent(c) {
+  const healthConsent = { v: CONSENT_VERSION, at: new Date().toISOString() };
+  await withTimeout(setDoc(accountProfileRef(c), { healthConsent }, { merge: true }), SAVE_TIMEOUT_MS());
+  localStorage.setItem(consentKey(c.uid), JSON.stringify(healthConsent));
+  consentMissing.delete(c.uid);
+}
+
+/* Перше відкриття підключеного профілю без згоди: панель відкривається сама (далі — кнопкою хмари чи спробою зберегти). */
+async function checkConsent() {
+  const c = activeCloud(), gen = profileGen;
+  if (!c || firstRun || hasConsent(c.uid)) return;
+  const state = await consentState(c);
+  if (state !== 'no' || gen !== profileGen || busyApp || pending || askResolve || consentPrompted.has(c.uid)) return;
+  consentPrompted.add(c.uid);
+  openCloudSheet(); renderCloud();
+}
+
+/* Причина невдалої дії з хмарою — словами. */
+const cloudReason = e => (cloudSilent(e) ? dict[currentLang].errCloudSilent : logoutReason(e));
+
+let consenting = false;
+async function giveConsent() {
+  const c = activeCloud();
+  if (!c || busyApp || consenting) return;
+  const refuse = reason => showToast(dict[currentLang].consentSaveErr.replace('{reason}', () => reason), 6000);
+  if (navigator.onLine === false) return refuse(dict[currentLang].errNetwork);
+  if (!liveUser(c)) return refuse(dict[currentLang].logoutConnecting);
+  consenting = true; renderCloud();
+  try { await writeConsent(c); }
+  catch (e) { return refuse(cloudReason(e)); }
+  finally { consenting = false; renderCloud(); }
+  if (activeCloud()?.uid !== c.uid) return;
+  closeCloudSheet();
+  showToast(dict[currentLang].consentSaved);
+}
+
+/* Незбережений місяць із полів і його запис лише в копію на телефоні (коли в акаунт писати не можна). */
+const unsavedMonth = () => ({ id: document.getElementById('monthSelect').value, data: collectMonthData({ updatedAt: new Date().toISOString() }) });
+function keepOnPhone(profileId, month) {
+  if (!month || !month.id) return;
+  const store = profileStorage(localStorage, profileId), key = guestMonthKey(month.id);
+  store.setItem(key, JSON.stringify({ ...parseSettings(store.getItem(key)), ...month.data }));
+}
+
+/* Повзунок згоди у формі входу: доки вимкнений, «Увійти», «Створити акаунт» і «Увійти зі збереженим паролем» неактивні. */
+const consentChecked = () => switchOn('healthConsent');
+function renderConsentSwitch() {
+  for (const id of ['btn-login', 'btn-register', 'btn-saved-login']) document.getElementById(id).disabled = !consentChecked();
+}
+document.getElementById('healthConsent').addEventListener('click', () => { setSwitch('healthConsent', !consentChecked()); renderConsentSwitch(); });
+document.getElementById('btn-consent-agree').addEventListener('click', giveConsent);
+document.getElementById('btn-consent-disconnect').addEventListener('click', () => disconnectProfile());
+document.getElementById('btn-consent-delete').addEventListener('click', () => openDeleteStep());
 
 /* ВИДАЛЕННЯ АКАУНТА Й ДАНИХ У ХМАРІ (вимога Google Play) — з панелі «Хмару підключено», у два кроки. Порядок: мережа →
    повторний вхід паролем (його вимагає Firebase) → якщо дані телефона лишаються, повна копія з сервера (та сама, що для
@@ -1059,8 +1174,14 @@ async function deleteAccount() {
     }
     if (!removeLocal) {
       // незбережений місяць спершу записується в акаунт — тоді він потрапить і в копію на телефоні
-      if (monthDirty() && !(await saveBeforeLeaving({ blockedKey: 'toastDeleteAccountBlocked' }))) return;
+      // без згоди в акаунт писати не можна — тоді він іде одразу в копію
+      let phoneMonth = null;
+      if (monthDirty()) {
+        if (!hasConsent(c.uid) && (await consentState(c)) === 'no') phoneMonth = unsavedMonth();
+        else if (!(await saveBeforeLeaving({ blockedKey: 'toastDeleteAccountBlocked' }))) return;
+      }
       await copyAccountToProfile(profile.id, c);
+      keepOnPhone(profile.id, phoneMonth);
     }
     await deleteCloudData(c, () => { started = true; });
     await deleteUser(user);          // без власного таймауту: чекаємо справжню відповідь Firebase (у SDK є свій)
@@ -1751,7 +1872,8 @@ async function confirmDeleteProfile() {
   if (!target || profiles.list.length <= 1 || busyApp || leaving) return;
   const c = target.cloud;
   // Є куди зберегти (мережа й сеанс) — спершу зберігаємо місяць; інакше профіль видаляється, як і раніше.
-  if (monthDirty() && id === profiles.active && navigator.onLine !== false && liveUser(c)) {
+  if (monthDirty() && id === profiles.active && navigator.onLine !== false && liveUser(c)
+      && (hasConsent(c.uid) || (await consentState(c)) !== 'no')) {
     if (!(await saveBeforeLeaving({ blockedKey: 'toastDeleteBlocked' })) || busyApp) return;
   }
   if (c) {
@@ -1813,6 +1935,7 @@ function closeCloudSheet({ fromHistory = false } = {}) {
   }
   sheetOpen = false;
   if (deleteStep) { deleteStep = null; resetDeleteForm(); }
+  setSwitch('healthConsent', false); renderConsentSwitch();
   cancelPending();                                     // панель закрили, не вибравши, — профіль лишається локальним
   sheetEl().classList.add('hidden');
   document.getElementById('cloudBackdrop').classList.add('hidden');
@@ -1858,13 +1981,14 @@ const cloudIconState = () => {
 function renderCloud() {
   const t = dict[currentLang], state = cloudIconState();
   const c = activeCloud(), expired = sessionExpired(c), name = profileLabel(activeProfile(profiles));
-  const view = pending ? 'merge' : !c || (expired && !deleting) ? 'auth' : deleteStep === c.uid ? 'delete' : 'sync';
+  const view = pending ? 'merge' : !c || (expired && !deleting) ? 'auth' : deleteStep === c.uid ? 'delete' : consentNeeded(c) ? 'consent' : 'sync';
   document.getElementById('btn-cloud').setAttribute('data-state', state);
   document.getElementById('auth-container').classList.toggle('hidden', view !== 'auth');
   document.getElementById('sync-container').classList.toggle('hidden', view !== 'sync');
   document.getElementById('merge-container').classList.toggle('hidden', view !== 'merge');
   document.getElementById('delete-container').classList.toggle('hidden', view !== 'delete');
-  document.getElementById('cloudSheet').setAttribute('aria-labelledby', { auth: 'cloudOutTitle', sync: 'cloudInTitle', merge: 'cloudMergeTitle', delete: 'deleteTitle' }[view]);
+  document.getElementById('cloudSheet').setAttribute('aria-labelledby', { auth: 'cloudOutTitle', sync: 'cloudInTitle', merge: 'cloudMergeTitle', delete: 'deleteTitle', consent: 'consentTitle' }[view]);
+  document.getElementById('consent-container').classList.toggle('hidden', view !== 'consent');
   renderDeleteStep(c);
   document.getElementById('cloudOutText').textContent = expired
     ? t.cloudExpired.replace('{email}', c.email).replace('{name}', name)
@@ -1875,6 +1999,11 @@ function renderCloud() {
   const offline = navigator.onLine === false;
   const noLogout = view === 'sync' && (offline || syncState === 'error');
   const noDetach = !!expired && offline;
+  const noDisconnect = view === 'consent' && (offline || syncState === 'error');
+  document.getElementById('btn-consent-disconnect').disabled = noDisconnect || loggingOut || consenting;
+  document.getElementById('btn-consent-agree').disabled = loggingOut || consenting;
+  document.getElementById('btn-consent-delete').disabled = loggingOut || consenting;
+  document.getElementById('consentOfflineHint').classList.toggle('hidden', !noDisconnect);
   document.getElementById('btn-logout').disabled = noLogout || loggingOut;
   document.getElementById('btn-detach').disabled = noDetach || loggingOut;
   document.getElementById('btn-delete-account').disabled = loggingOut;
@@ -1908,7 +2037,7 @@ function renderDeleteStep(c) {
   document.getElementById('deleteOfflineHint').classList.toggle('hidden', !offline);
 }
 window.addEventListener('offline', () => renderCloud());
-window.addEventListener('online', () => { renderCloud(); if (activeCloud() && syncState === 'error') probeCloud(); });
+window.addEventListener('online', () => { renderCloud(); if (activeCloud() && syncState === 'error') probeCloud(); checkConsent(); });
 /* Мережа повернулась після помилки: перевіряємо, що хмара відповідає (поля місяця не перезавантажуємо). */
 async function probeCloud() {
   const c = activeCloud();
