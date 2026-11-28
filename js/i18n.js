@@ -7,7 +7,7 @@ const customDictAdditions = {
 
 export const dict = {
   uk: {
-    title: "Калькулятор", month: "Місяць", base: "Ставка (zł)", schedDays: "Графік", bonus: "Премія якість", extraBonus: "Додатково (zł)",
+    title: "Прогноз зарплати", month: "Місяць", base: "Ставка (zł)", schedDays: "Графік", bonus: "Премія якість", extraBonus: "Додатково (zł)",
     morning: "Ранкові (шт)", afternoon: "Денні (шт)", night: "Нічні (шт)", weekend: "Вихідні (днів)", overtime: "Всього (днів)",
     overtimeMorning: "З них ранкових ☀️", overtimeNight: "З них нічних 🌙", vacationDays: "Відпустка (днів)", urlopBonus: "Сер. за 1 дн. (zł)",
     bloodDonation: "Поважна відсутність (днів)", bloodBonus: "Сер. за 1 дн. (zł)", l4Days: "Лікарняний L4", l4Missed: "Пропущено (змін)",
@@ -29,7 +29,7 @@ export const dict = {
     ariaMenuClose: "Закрити меню", ariaBack: "На головну", ...customDictAdditions.uk
   },
   pl: {
-    title: "Kalkulator", month: "Miesiąc", base: "Stawka (zł)", schedDays: "Grafik", bonus: "Premia jakość", extraBonus: "Dodatkowo (zł)",
+    title: "Prognoza wynagrodzenia", month: "Miesiąc", base: "Stawka (zł)", schedDays: "Grafik", bonus: "Premia jakość", extraBonus: "Dodatkowo (zł)",
     morning: "Poranne (szt)", afternoon: "Dzienne (szt)", night: "Nocne (szt)", weekend: "Weekendy (dni)", overtime: "Razem (dni)",
     overtimeMorning: "W tym porannych ☀️", overtimeNight: "W tym nocnych 🌙", vacationDays: "Urlop (dni)", urlopBonus: "Średnia z 1 dn. (zł)",
     bloodDonation: "Nieobecność usprawiedliwiona (dni)", bloodBonus: "Średnia z 1 dn. (zł)", l4Days: "L4 (dni kalend.)", l4Missed: "Opuszczone (zmian)",
@@ -54,7 +54,7 @@ export const dict = {
 
 Object.assign(dict.uk, {
   profilesTitle: "Профілі", profileDefaultName: "Мій профіль", profileAdd: "Додати профіль", profileRename: "Перейменувати", profileDelete: "Видалити", profileNamePh: "Назва профілю", profileNameSave: "Зберегти", profileCancel: "Скасувати", profileDeleteYes: "Так, видалити", profileDeleteConfirm: "Видалити профіль «{name}» і всі його місяці? Це не можна скасувати.", errProfileName: "Назва від 1 до 30 символів", errProfileDuplicate: "Профіль з такою назвою вже є", profilesNote: "Кожен профіль має свої місяці, налаштування й статистику. Дані зберігаються лише на цьому пристрої.", profSettingsTitle: "Налаштування профілю", appVersionLabel: "Версія {v}",
-  appTitle: "Калькулятор зарплати", navCalc: "Розрахунок", navDetails: "Деталі", navProfile: "Профіль", navSettings: "Налаштування",
+  appTitle: "Прогноз зарплати",navCalc: "Розрахунок", navDetails: "Деталі", navProfile: "Профіль", navSettings: "Налаштування",
   netHint: "до виплати", secBase: "Основна зарплата", secBase2: "Основна зарплата та бонуси", secNight: "Нічні зміни та вихідні",
   secVac: "Відпускні", secBlood: "Поважна відсутність", secL4: "Лікарняний", secTotals: "Підсумок", secStats: "Параметри місяця",
   proNote: "Відпустка, поважна відсутність та лікарняний доступні після входу в акаунт (PRO).",
@@ -66,7 +66,7 @@ Object.assign(dict.uk, {
 
 Object.assign(dict.pl, {
   profilesTitle: "Profile", profileDefaultName: "Mój profil", profileAdd: "Dodaj profil", profileRename: "Zmień nazwę", profileDelete: "Usuń", profileNamePh: "Nazwa profilu", profileNameSave: "Zapisz", profileCancel: "Anuluj", profileDeleteYes: "Tak, usuń", profileDeleteConfirm: "Usunąć profil „{name}” i wszystkie jego miesiące? Tego nie można cofnąć.", errProfileName: "Nazwa od 1 do 30 znaków", errProfileDuplicate: "Profil o tej nazwie już istnieje", profilesNote: "Każdy profil ma własne miesiące, ustawienia i statystyki. Dane są zapisywane tylko na tym urządzeniu.", profSettingsTitle: "Ustawienia profilu", appVersionLabel: "Wersja {v}",
-  appTitle: "Kalkulator wynagrodzenia", navCalc: "Kalkulator", navDetails: "Szczegóły", navProfile: "Profil", navSettings: "Ustawienia",
+  appTitle: "Prognoza wynagrodzenia", navCalc: "Obliczenia",navDetails: "Szczegóły", navProfile: "Profil", navSettings: "Ustawienia",
   netHint: "do wypłaty", secBase: "Wynagrodzenie podstawowe", secBase2: "Wynagrodzenie i premie", secNight: "Zmiany nocne i weekendy",
   secVac: "Urlop", secBlood: "Nieobecność usprawiedliwiona", secL4: "Zwolnienie L4", secTotals: "Podsumowanie", secStats: "Parametry miesiąca",
   proNote: "Urlop, nieobecność usprawiedliwiona i L4 są dostępne po zalogowaniu (PRO).",
@@ -91,7 +91,7 @@ Object.assign(dict.uk, {
   period3: "3 міс.", period6: "6 міс.", period12: "12 міс.", periodYears: "Роки", statsPeriodAria: "Період статистики", statsYearsAria: "Вибір років",
   statsMissingN: "Бракує даних за місяців:", statsMissingHint: "Ці місяці ще не збережені, тому в підсумок не входять. Майбутні місяці не враховуються.",
   statsIncomeYears: "Середній дохід по роках", statsPerMonth: "середнє на місяць", statsMonthsShort: "міс.",
-  statsEmpty: "За вибраний період немає збережених місяців. Збережіть місяць у калькуляторі, і тут з'явиться статистика.",
+  statsEmpty: "За вибраний період немає збережених місяців. Збережіть місяць на вкладці «Розрахунок», і тут з'явиться статистика.",
   statsIncome: "Дохід по місяцях", statsGross: "Брутто", statsNet: "Нетто", statsChartAria: "Брутто і нетто по місяцях",
   statsPickHint: "Торкніться місяця, щоб побачити суми", statsNoMonth: "немає збереженого місяця",
   statsMix: "Структура змін", statsMixAria: "Структура змін за період",
@@ -139,7 +139,7 @@ Object.assign(dict.pl, {
   period3: "3 mies.", period6: "6 mies.", period12: "12 mies.", periodYears: "Lata", statsPeriodAria: "Okres statystyk", statsYearsAria: "Wybór lat",
   statsMissingN: "Brak danych za miesięcy:", statsMissingHint: "Te miesiące nie są jeszcze zapisane, więc nie wchodzą do podsumowania. Przyszłe miesiące nie są liczone.",
   statsIncomeYears: "Średni dochód wg lat", statsPerMonth: "średnio miesięcznie", statsMonthsShort: "mies.",
-  statsEmpty: "Brak zapisanych miesięcy w wybranym okresie. Zapisz miesiąc w kalkulatorze, a pojawią się tu statystyki.",
+  statsEmpty: "Brak zapisanych miesięcy w wybranym okresie. Zapisz miesiąc w zakładce „Obliczenia”, a pojawią się tu statystyki.",
   statsIncome: "Dochód wg miesięcy", statsGross: "Brutto", statsNet: "Netto", statsChartAria: "Brutto i netto wg miesięcy",
   statsPickHint: "Dotknij miesiąca, aby zobaczyć kwoty", statsNoMonth: "brak zapisanego miesiąca",
   statsMix: "Struktura zmian", statsMixAria: "Struktura zmian w okresie",

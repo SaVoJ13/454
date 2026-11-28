@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Калькулятор зарплати",
-  "short_name": "Калькулятор",
+  "name": "Prognoza wynagrodzenia",
+  "short_name": "Prognoza",
   "description": "Розрахунок зарплати, надгодин та відпускних",
   "lang": "uk",
   "dir": "ltr",

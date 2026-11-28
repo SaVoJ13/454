@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f2f4f8">
 <meta name="description" content="Розрахунок зарплати, надгодин та відпускних">
-<title>Калькулятор зарплати</title>
+<title>Prognoza wynagrodzenia</title>
 <!-- PWA Зв'язки -->
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="android-chrome-192x192.png">
@@ -40,7 +40,7 @@
 </div>
 
 <header class="top" id="appHeader"><div class="topbar">
-<div class="brand"><span class="mark" aria-hidden="true">zł</span><div class="brand-text"><h1 data-i18n="title">Калькулятор</h1><span class="who" id="whoBadge"></span></div></div>
+<div class="brand"><span class="mark" aria-hidden="true">zł</span><div class="brand-text"><h1 data-i18n="title">Прогноз зарплати</h1><span class="who" id="whoBadge"></span></div></div>
 <nav class="tabs" data-i18n-aria="ariaNav" aria-label="Навігація">
 <button type="button" class="tab" data-page="1" aria-current="page"><svg aria-hidden="true" class="icon"><use href="#i-calc"/></svg><span data-i18n="navCalc">Розрахунок</span></button>
 <button type="button" class="tab" data-page="2"><svg aria-hidden="true" class="icon"><use href="#i-doc"/></svg><span data-i18n="navDetails">Деталі</span></button>
@@ -206,7 +206,7 @@
 <details class="card missing hidden" id="statsMissing"><summary id="statsMissingTitle"></summary>
 <p class="card-sub" data-i18n="statsMissingHint">Ці місяці ще не збережені, тому в підсумок не входять.</p>
 <ul class="missing-list" id="statsMissingList"></ul></details>
-<p class="note hidden" id="statsEmpty" data-i18n="statsEmpty">За вибраний період немає збережених місяців. Збережіть місяць у калькуляторі, і тут з'явиться статистика.</p>
+<p class="note hidden" id="statsEmpty" data-i18n="statsEmpty">За вибраний період немає збережених місяців. Збережіть місяць на вкладці «Розрахунок», і тут з'явиться статистика.</p>
 <div class="forms" id="statsBody">
 <section class="card"><h3 data-i18n="statsTotals">Підсумок за період</h3>
 <div class="row"><span data-i18n="statsGross">Брутто</span><b id="statsGrossVal">-</b></div>

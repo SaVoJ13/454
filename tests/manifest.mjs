@@ -19,7 +19,7 @@ assert.ok(m.short_name.length <= 12, 'short_name довший за 12 симво
 assert.match(m.theme_color, /^#[0-9a-f]{6}$/i); assert.match(m.background_color, /^#[0-9a-f]{6}$/i);
 
 // 2. Узгодженість з застосунком: назва, <title>, колір теми
-assert.equal(m.name, dict.uk.appTitle, 'name у manifest має збігатися з назвою в інтерфейсі (dict.uk.appTitle)');
+assert.equal(m.name, dict.pl.appTitle, 'name у manifest має збігатися з основною (польською) назвою в інтерфейсі (dict.pl.appTitle)');
 assert.equal((html.match(/<title>([^<]*)<\/title>/) || [])[1], m.name, '<title> має збігатися з manifest.name');
 assert.equal((html.match(/<meta name="theme-color" content="([^"]+)"/) || [])[1].toLowerCase(), m.theme_color.toLowerCase(), 'theme_color у manifest ≠ <meta theme-color>');
 assert.ok(/<meta name="description" content="[^"]+"/.test(html), 'немає <meta description>');
