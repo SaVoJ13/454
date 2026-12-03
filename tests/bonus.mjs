@@ -191,24 +191,9 @@ assert.equal(guest(clampId).presencePctSelect, '5', 'повторне збере
 await select(exactId); await select(clampId);
 assert.equal(getEl('bonusTotalPctSelect').value, '12.5'); assert.equal(hintShown(), false);
 
-// 6d. «+6 год» у гостя: один раз для пари місяців
 const toast = () => getEl('toast').innerText;
-const carryOn = () => getEl('nightCarryOut').attrs['aria-checked'] === 'true';
-const carry = async on => {                                               // дотик до повзунка
-  assert.equal(getEl('nightCarryOut').disabled, false, 'є нічна зміна — повзунок активний');
-  if (carryOn() !== on) await fire(getEl('nightCarryOut'), 'click');
-  assert.equal(carryOn(), on);
-};
-const carryToasts = async () => { getEl('toast').innerText = ''; await carry(true); const t = toast(); await carry(false); return t; };
-await select(plainId); await type('nightShifts', '2');                    // наступний місяць (ids[6]) збережений
-assert.equal(await carryToasts(), dict.uk.toastNextCarryIn, 'перший раз — показуємо');
-assert.equal(await carryToasts(), '', 'вдруге для тієї самої пари — ні');
-await select(clampId); await type('nightShifts', '2');                    // інша пара: ids[6] → ids[5]
-assert.equal(await carryToasts(), dict.uk.toastNextCarryIn);
-await select(plainId); await type('nightShifts', '2');
-assert.equal(await carryToasts(), '', 'після повернення до місяця — теж ні');
 
-// 6e. Акаунт: збереження старого місяця, копія зі старими полями, L4 з новим полем, підказка «+6 год» раз
+// 6e. Акаунт: збереження старого місяця, копія зі старими полями, L4 з новим полем
 const [oldId, nextId, nowId] = [ids[9], ids[8], current];
 const path = id => `users/u1/months/${id}`;
 cloud.set(path(oldId), { ...clamp });
@@ -223,17 +208,17 @@ assert.equal(hintShown(), true);
 const accRes = (d, id) => compute(inputsFromSaved(d, id, profile));
 assert.equal(getEl('infoBonusSum').innerText, formatPLN(accRes(clamp, oldId).bonusAmount), 'акаунт: до збереження — як раніше');
 assert.equal(writes.length, 0, 'відкриття нічого не записує');
-await type('nightShifts', '1'); await carry(true);
+await type('nightShifts', '1');
 getEl('toast').innerText = '';
 await fire(getEl('btn-sync-up-calc'), 'click'); await sleep(60);
 const saved = writes.at(-1).data;
 assert.strictEqual(saved.bonusTotalPct, 15);
-assert.deepEqual([saved.nightCarryOut, saved.nightCarryIn], [true, false], 'повзунки зберігаються як true / false');
+assert.ok(!('nightCarryOut' in saved) && !('nightCarryIn' in saved), 'полів переходу нічної зміни в записі немає');
 assert.ok(!('presencePctSelect' in saved) && !('bonusPctSelect' in saved), 'у запис не додаємо старих полів');
 assert.equal(cloud.get(path(oldId)).presencePctSelect, '5', 'merge лишає старі поля');
 const cached = JSON.parse(store.get(`cloud_month_u1_${oldId}`)).data;
 assert.equal(cached.presencePctSelect, '5'); assert.equal(cached.bonusPctSelect, '10'); assert.equal(cached.bonusTotalPct, 15);
-assert.equal(toast(), dict.uk.toastSaveCloud + '\n' + dict.uk.toastNextCarryIn);
+assert.equal(toast(), dict.uk.toastSaveCloud);
 await fire(getEl('btn-sync-up-calc'), 'click'); await sleep(60);
 assert.equal(toast(), dict.uk.toastSaveCloud, 'вдруге — лише повідомлення про збереження');
 

@@ -1,5 +1,5 @@
 import { dict } from './i18n.js';
-import { CONFIG, getNormHours, stateDaysFor, getMinWage, minWageInfo, compute, computeDailyUrlopBonus, nightHoursAdjustOf, shiftMonthId, effectiveBonusPct, l4BonusCut, hasBonusTotal, bonusSplit, setUserMinWages } from './calc.js';
+import { CONFIG, getNormHours, stateDaysFor, getMinWage, minWageInfo, compute, computeDailyUrlopBonus, nightHoursAdjustOf, effectiveBonusPct, l4BonusCut, hasBonusTotal, bonusSplit, setUserMinWages } from './calc.js';
 import { formatPLN, formatAmount, showToast, monthList } from './utils.js';
 import { deductionOf, checkDeduction } from './deduction.js';
 import { deductionsBreakdown } from './breakdown.js';
@@ -83,7 +83,6 @@ function migrateDefaultSession(user) {
   if (!r.ok) return;
   profiles = r.state; profileEdit = null; profileDeleteId = null;
   setFirstRun(false);
-  carryInWarned.clear();
   return showActiveProfile();
 }
 
@@ -397,10 +396,6 @@ function updateVisibility() {
   if (vacDays <= 0) closeUrlopHint();
   clear(bloodDays <= 0, ['bloodBonus']);
   clear(l4Days <= 0, ['l4MissedShifts']);
-  // Перехід у наступний місяць можливий лише за наявності нічної зміни. Позначку не знімаємо (поле могли
-  // тимчасово стерти під час редагування) — неактивна просто не враховується й не зберігається.
-  const nights = ['nightShifts', 'overtimeNightShifts'].reduce((s, id) => s + Math.max(0, parseInt(document.getElementById(id).value) || 0), 0);
-  document.getElementById('nightCarryOut').disabled = nights < 1;
 }
 
 /* Пояснення до відпускних («ℹ»): саме розгортається лише тоді, коли дні відпустки вводять уперше на цьому пристрої. */
@@ -412,16 +407,12 @@ function revealUrlopHintOnce() {
   localStorage.setItem(URLOP_HINT_SEEN_KEY, '1');
 }
 
-/* Повзунки переходу нічної зміни: у даних місяця це true/false (в інших полів — рядок value). Кнопки не входять у
-   querySelectorAll('input, select') і не дають подій input/change, тож їх обробляємо явно. */
-const CARRY_IDS = new Set(['nightCarryOut', 'nightCarryIn']);
-const isCarryOn = id => switchOn(id) && !document.getElementById(id).disabled;
-
+/* Нічна зміна повністю належить місяцю початку: полів переходу (nightCarryOut / nightCarryIn) у нових записах немає,
+   у старих вони ігноруються. */
 function collectMonthData(data = {}) {
   document.querySelectorAll('input, select').forEach(el => {
-    if (isMonthField(el) && el.id !== BONUS_SELECT_ID && !CARRY_IDS.has(el.id)) data[el.id] = el.value;
+    if (isMonthField(el) && el.id !== BONUS_SELECT_ID) data[el.id] = el.value;
   });
-  for (const id of CARRY_IDS) data[id] = isCarryOn(id);
   data.bonusTotalPct = selectedBonusPct();
   return data;
 }
@@ -463,33 +454,6 @@ function leaveLegacyBonus(changedId) {
 /* Старі поля вже збереженого запису переносимо в нову копію (їх читає веб-версія); у нові записи не додаємо. */
 function keptLegacyBonusFields(prev) {
   return Object.fromEntries(LEGACY_BONUS_FIELDS.filter(k => prev && prev[k] !== undefined).map(k => [k, prev[k]]));
-}
-
-function setCarryIn(on, auto = false) {
-  setSwitch('nightCarryIn', on);
-  document.getElementById('nightCarryInHint').classList.toggle('hidden', !auto);
-}
-
-/* Дані збереженого місяця акаунта: з хмари, а якщо там немає (чи немає мережі) — з локальної копії. */
-async function savedCloudMonth(uid, id) {
-  return (await getCachedMonths()).find(d => d.id === id)?.data || loadMonthCache(localStorage, uid, id)?.data;
-}
-
-/* Позначку переходу поставили, коли наступний місяць уже збережений без «+6 год»: підказуємо, сам місяць не змінюємо. */
-const needsNextCarryIn = (data, next) => data.nightCarryOut === true && !!next && next.nightCarryIn !== true;
-
-/* Цю підказку показуємо не частіше разу для пари місяців за сеанс роботи застосунку: true — показати зараз. */
-const carryInWarned = new Set();
-function takeNextCarryInWarning(monthVal, data, next) {
-  const pair = `${monthVal}>${shiftMonthId(monthVal, -1)}`;
-  if (!needsNextCarryIn(data, next) || carryInWarned.has(pair)) return false;
-  carryInWarned.add(pair);
-  return true;
-}
-
-/* Лише для ще не збереженого місяця: попередній місяць закінчився нічною зміною → вмикаємо «+6 год». */
-function autoNightCarryIn(prevData) {
-  if (prevData && prevData.nightCarryOut === true) setCarryIn(true, true);
 }
 
 const SCHED_IDS = ['morningShifts', 'afternoonShifts', 'nightShifts', 'vacationDays', 'bloodDonationDays', 'l4MissedShifts'];
@@ -582,12 +546,10 @@ function resetStatsView() {
 function fillFrom(d) {
   clearInputs();
   document.querySelectorAll('input, select').forEach(el => {
-    if (isMonthField(el) && !CARRY_IDS.has(el.id) && d[el.id] !== undefined) {
+    if (isMonthField(el) && d[el.id] !== undefined) {
       el.value = d[el.id];
     }
   });
-  setSwitch('nightCarryOut', d.nightCarryOut === true);
-  setCarryIn(d.nightCarryIn === true);
   if (hasBonusTotal(d)) setBonusForm(d.bonusTotalPct); else openLegacyBonus(d);
 }
 
@@ -639,22 +601,12 @@ async function saveMonth() {
   finally { saveBtns.forEach(b => { b.disabled = false; }); }
 }
 
-/* Після запису: наступний місяць уже збережений без «+6 год» → підказка (разом із повідомленням про збереження).
-   → false, якщо поки читали, відкрили інший профіль. */
-async function warnCloudNextCarryIn({ c, monthVal, data }, savedText) {
-  if (cloudUid() !== c.uid) return false;
-  const next = await withTimeout(savedCloudMonth(c.uid, shiftMonthId(monthVal, -1)), SAVE_TIMEOUT_MS()).catch(() => null);
-  if (cloudUid() !== c.uid) return false;
-  if (takeNextCarryInWarning(monthVal, data, next)) showToast(savedText + '\n' + dict[currentLang].toastNextCarryIn, 8000);
-  return true;
-}
-
 async function handleSyncUp() {
   if (!activeCloud()) return;
   const saved = await saveMonth();
   if (!saved.ok) return showToast(saved.message);
   showToast(dict[currentLang].toastSaveCloud);
-  if (await warnCloudNextCarryIn(saved, dict[currentLang].toastSaveCloud)) await updateL4Cache(saved.monthVal);
+  if (cloudUid() === saved.c.uid) await updateL4Cache(saved.monthVal);
 }
 
 document.querySelectorAll('[data-sync-up]').forEach(b => b.addEventListener('click', handleSyncUp));
@@ -797,7 +749,6 @@ async function finishConnect(job, { upload, settings }) {
   pending = null; busyApp = null;
   profiles = r.state; profileEdit = null; profileDeleteId = null;
   setFirstRun(false);
-  carryInWarned.clear();
   await showActiveProfile();
   if (upload.length) showToast(t.toastDataUploaded);
 }
@@ -1238,7 +1189,6 @@ async function finishDeletedAccount(profileId, c, removeLocal) {
   const r = deleteProfile(localStorage, profileId);
   if (r.ok) return applyProfiles(r.state, { force: true });
   if (r.error !== 'last' || !removeOnlyProfile(localStorage, profileId).ok) return showActiveProfile();
-  carryInWarned.clear();
   setFirstRun(true);                                    // єдиний профіль видалено разом з даними — починаємо спочатку
   renderProfiles();
   return showActiveProfile();
@@ -1354,9 +1304,6 @@ async function loadCloudData() {
       if (!snap.data().scheduleDays) document.getElementById('scheduleDays').value = defaultSched;
     } else {
       clearInputs(); applyProfileToMain();
-      const prev = await savedCloudMonth(uid, shiftMonthId(monthVal, 1));
-      if (stale()) return;
-      autoNightCarryIn(prev);
     }
     loadedUid = uid;
     updateVisibility(); await autoFillUrlopBonus(monthVal);
@@ -1409,7 +1356,6 @@ function loadLocalGuestData() {
     try { fillFrom(JSON.parse(saved)); } catch(e) { clearInputs(); applyProfileToMain(); }
   } else {
     clearInputs(); applyProfileToMain();
-    autoNightCarryIn(localRecords()[shiftMonthId(monthVal, 1)]);
   }
   updateVisibility();
 }
@@ -1437,8 +1383,6 @@ function clearInputs() {
   });
   document.getElementById('extraBonus').value = '';
   setBonusForm(15);
-  setSwitch('nightCarryOut', false);
-  setCarryIn(false);
   const monthVal = document.getElementById('monthSelect').value;
   if(monthVal) document.getElementById('scheduleDays').value = stateDaysFor(monthVal);
 }
@@ -1571,7 +1515,7 @@ function calculateSalary() {
     insuranceActive: userProfile.insurance === 'yes',
     extraDeductionAmount: deductionOf(userProfile),
     isPremium: fullFeatures, l4DailyRateCached: window.cachedL4DailyRate,
-    nightHoursAdjust: nightHoursAdjustOf({ nightCarryOut: isCarryOn('nightCarryOut'), nightCarryIn: isCarryOn('nightCarryIn') })
+    nightHoursAdjust: nightHoursAdjustOf({})
   };
   inputs.regWorkedDays = inputs.morningShifts + inputs.afternoonShifts + inputs.nightShifts;
   const res = compute(inputs);
@@ -1583,7 +1527,6 @@ function calculateSalary() {
   if (inputs.bloodDonationDays > 0) document.getElementById('bloodBonus').value = res.autoDailyBlood.toFixed(2);
   updateUI(res.gross, net);
   const adj = inputs.nightHoursAdjust;
-  document.getElementById('infoNightCarryVal').innerText = adj > 0 ? `+${adj}` : adj < 0 ? `−${-adj}` : '0';
   const totalNightMinutes = Math.round(((res.totalMorningShifts * (10/60)) + Math.max(0, res.totalNightShifts * 8 + adj)) * 60);
   const nHours = Math.floor(totalNightMinutes / 60); const nMins = totalNightMinutes % 60;
   document.getElementById('infoNightHours').innerText = nHours > 0 ? `${nHours} ${dict[currentLang].hoursShort} ${nMins} ${dict[currentLang].minsShort}` : `${nMins} ${dict[currentLang].minsShort}`;
@@ -1737,25 +1680,6 @@ appBody.addEventListener('change', e => {
   }
 });
 
-/* Дотик до повзунка чи до його рядка (<label>): зміна місяця, як і в інших полів. */
-function toggleCarry(id) {
-  if (document.getElementById(id).disabled) return;
-  setSwitch(id, !switchOn(id));
-  if (id === 'nightCarryIn') document.getElementById('nightCarryInHint').classList.add('hidden');   // далі це вибір користувача
-  markMonthEdited();
-  leaveLegacyBonus(id);
-  calculateSalary(); saveLocalGuestData();
-  if (id === 'nightCarryOut' && !activeCloud()) warnGuestNextCarryIn();
-}
-for (const id of CARRY_IDS) document.getElementById(id).addEventListener('click', () => toggleCarry(id));
-
-/* Гість зберігається одразу при редагуванні, тож підказуємо в момент, коли вмикають перехід. */
-function warnGuestNextCarryIn() {
-  const monthVal = document.getElementById('monthSelect').value;
-  const next = localRecords()[shiftMonthId(monthVal, -1)];
-  if (takeNextCarryInWarning(monthVal, { nightCarryOut: isCarryOn('nightCarryOut') }, next)) showToast(dict[currentLang].toastNextCarryIn, 8000);
-}
-
 document.addEventListener('click', e => {
   const p = e.target.closest('[data-page]'); if (p) { switchPage(Number(p.dataset.page)); return; }
   const st = e.target.closest('[data-step]');
@@ -1864,7 +1788,6 @@ async function applyProfiles(state, { force = false } = {}) {
   renderProfiles();
   if (wasAdding && !changed) fillProfileForm(userProfile);
   if (!changed) return;
-  carryInWarned.clear();
   await showActiveProfile();
 }
 
@@ -1894,7 +1817,6 @@ async function saveBeforeLeaving({ blockedKey = 'toastSwitchBlocked', canSkip = 
     if (profiles.active !== from) return false;                  // профіль тим часом змінився без нас
     if (saved) {
       showToast(dict[currentLang].toastMonthSaved);
-      await warnCloudNextCarryIn(saved, dict[currentLang].toastMonthSaved);
     }
     return profiles.active === from;
   } finally { leaving = false; }
@@ -2388,7 +2310,6 @@ async function applyBackup(replace) {
     if (result.keptWages?.length) parts.push(['backupKeptWages', { years: result.keptWages.join(', ') }]);
     showBackup(null, { parts });
     if (replace) { consentMissing.clear(); consentPrompted.clear(); }
-    carryInWarned.clear();
     renderMinWageSettings();
     await applyProfiles(readProfiles(localStorage), { force: true });     // перемальовуємо все без перезапуску
   } finally { b.busy = false; }

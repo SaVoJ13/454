@@ -113,6 +113,15 @@ for (const [i, oldId] of [DEFAULT_ID, 'paaaaaa'].entries()) {
   assert.ok(a.months.length === 2 && a.net > 0);
   assert.deepEqual(b, a, `compute() після відновлення: ${oldId}`);
 }
+// старі записи з nightCarryOut / nightCarryIn (до 1.26.0) імпортуються як є, а поля переходу ігноруються
+{
+  const data = dataOf(target, newList[0].id), prof = JSON.parse(data.user_profile_guest);
+  assert.strictEqual(JSON.parse(data['guest_month_2026-09']).nightCarryOut, true, 'поле не видаляється');
+  for (const m of ['2026-09', '2026-10']) {
+    const d = JSON.parse(data[`guest_month_${m}`]), { nightCarryOut, nightCarryIn, ...rest } = d;
+    assert.deepEqual(compute(inputsFromSaved(d, m, prof)), compute(inputsFromSaved(rest, m, prof)), `${m}: як без переходу`);
+  }
+}
 assert.deepEqual(readUserMinWages(target), { 2028: 5200 });
 assert.deepEqual([...target.map.keys()].filter(k => !k.startsWith('prof_')).sort(), [PROFILES_KEY, 'user_min_wages'], 'нічого зайвого');
 

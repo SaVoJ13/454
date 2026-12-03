@@ -178,7 +178,6 @@ body{padding-bottom:calc(148px + env(safe-area-inset-bottom))}
 .switch[aria-checked=true]::before{background:var(--primary)}.switch[aria-checked=true]::after{transform:translateX(18px)}
 .switch:disabled{opacity:.4;cursor:default}
 /* темна тема, синій рядок нічної зміни: вимкнена доріжка світліша (--border на --primary-soft майже не видно) */
-[data-theme=dark] .field.sub{--switch-off:#66779e}[data-theme=dark] .field.sub .switch:disabled{opacity:.6}
 
 /* Вкладка «Профіль» */
 .prof{gap:0}

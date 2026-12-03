@@ -69,9 +69,7 @@ assert.equal(cloudMonth('u_b', '2026-06').morningShifts, '3', 'в інший а�
 // уже збережене кнопкою вдруге не пишеться
 await open('Анна'); await select('2026-06'); await type('morningShifts', '12'); await click('btn-sync-up-calc');
 before = writes(); await open('Богдан'); assert.equal(writes(), before, 'після кнопки незбережених змін немає');
-// повзунок нічної зміни і зміна select — теж зміни
-await open('Анна'); await select('2026-06'); await click('nightCarryIn'); before = writes(); await open('Богдан');
-assert.deepEqual([writes(), cloudMonth('u_a', '2026-06').nightCarryIn], [before + 1, true]);
+// зміна select — теж зміна
 await open('Анна'); await select('2026-06'); getEl('bonusTotalPctSelect').value = '10'; await fire(body, 'change', getEl('bonusTotalPctSelect'));
 await open('Богдан'); assert.equal(cloudMonth('u_a', '2026-06').bonusTotalPct, 10);
 // інший місяць відкидає незбережене (як і раніше)
