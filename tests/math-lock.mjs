@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const LOCKED = {
-  'js/calc.js': '673c1311ce8a1e5558efc44c5ee36b4278368dcda288fca2dbdca4197ddefc44',   // оновлено за рішенням власника 2026-11-26, гілка feature/deductions-view
+  'js/calc.js': '1036978066465deb87d2c76ed362647e9323d0ddc3c2d3e629a5b4b34532b5d7',   // оновлено за рішенням власника 2026-12-03, гілка feature/no-night-carry
   'js/pit.js': '4a8b0db5a3eeab44156e4e04ef7d817b725a914342bcc67651d26a4bb45f9042',   // оновлено за рішенням власника 2026-11-26, гілка feature/deductions-view
   'js/stats.js': '290c08caa8cba8544286c5403d89e554cc810708128492299990f70acfe20bd0',
   'tests/golden.json': '2fd316653ff82736c9f21e219d8834bbf6d0c0519c5fccbe5dcf7ccb42a023a5',

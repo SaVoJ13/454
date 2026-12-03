@@ -72,8 +72,6 @@
 <div class="field pro-only"><div class="lab"><label for="scheduleDays" data-i18n="schedDays">Графік</label><small data-i18n="hintSched">Норма змін; рахується автоматично, можна змінити</small></div><div class="ctl"><input type="number" inputmode="numeric" id="scheduleDays" placeholder=""></div></div>
 <div class="field"><div class="lab"><label for="morningShifts" data-i18n="morning">Ранкові (шт)</label></div><div class="ctl"><input type="number" inputmode="numeric" id="morningShifts" placeholder="0"></div></div><div class="field"><div class="lab"><label for="afternoonShifts" data-i18n="afternoon">Денні (шт)</label></div><div class="ctl"><input type="number" inputmode="numeric" id="afternoonShifts" placeholder="0"></div></div>
 <div class="field"><div class="lab"><label for="nightShifts" data-i18n="night">Нічні (шт)</label></div><div class="ctl"><input type="number" inputmode="numeric" id="nightShifts" placeholder="0"></div></div>
-<label class="field sub sw-row" for="nightCarryOut"><span class="lab"><span class="lab-text" id="nightCarryOutLabel" data-i18n="nightCarryOut">Остання нічна зміна переходить у наступний місяць (тут 2 год)</span></span><button type="button" role="switch" class="switch" id="nightCarryOut" aria-checked="false" aria-labelledby="nightCarryOutLabel" disabled></button></label>
-<label class="field sub sw-row" for="nightCarryIn"><span class="lab"><span class="lab-text" id="nightCarryInLabel" data-i18n="nightCarryIn">Нічна зміна з попереднього місяця (+6 год)</span><small class="hidden" id="nightCarryInHint" data-i18n="hintNightCarryAuto">Увімкнено за попереднім місяцем</small></span><button type="button" role="switch" class="switch" id="nightCarryIn" aria-checked="false" aria-labelledby="nightCarryInLabel" aria-describedby="nightCarryInHint"></button></label>
 <div class="field"><div class="lab"><label for="weekendDays" data-i18n="weekend">Вихідні (днів)</label></div><div class="ctl"><input type="number" inputmode="numeric" id="weekendDays" placeholder="0"></div></div></section>
 
 <section class="card"><h3 data-i18n="cardOvertime">Надгодини</h3>
@@ -103,7 +101,6 @@
 <section class="card"><h3 data-i18n="secNight">Нічні зміни та вихідні</h3>
 <div class="row"><span><span data-i18n="infoNightTime" data-nocolon>Нічні (час)</span> <span class="tag" id="infoNightHours">0г</span></span><b id="infoNightTimeSum">0,00 zł</b></div>
 <div class="row"><span><span data-i18n="infoNightShift" data-nocolon>Нічні (зміни)</span> <span class="tag" id="infoNightShiftsCount">0</span></span><b id="infoNightShiftSum">0,00 zł</b></div>
-<div class="row"><span><span data-i18n="infoNightCarry" data-nocolon>Перехідні нічні години</span></span><b id="infoNightCarryVal">0</b></div>
 <div class="row"><span><span data-i18n="infoWeekend" data-nocolon>Вікенди:</span></span><b id="infoWeekendSum">0,00 zł</b></div></section>
 
 <section class="card"><h3 data-i18n="cardOvertime">Надгодини</h3>

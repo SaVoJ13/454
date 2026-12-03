@@ -43,13 +43,8 @@ assert.ok(/<section class="sheet hidden" id="cloudSheet" role="dialog" aria-moda
 assert.ok(/id="btn-cloud-close" data-i18n-aria="ariaClose" aria-label="Закрити"/.test(sheet), 'хрестик «Закрити»');
 assert.ok(html.includes('id="cloudBackdrop"'), 'затемнення під панеллю');
 
-// Перехід нічної зміни — повзунки в рядках-<label> (увесь рядок — зона дотику); прапорців у застосунку немає
-const calcPage = html.slice(html.indexOf('id="page1"'), html.indexOf('id="page2"'));
-for (const id of ['nightCarryOut', 'nightCarryIn']) {
-  const row = new RegExp(`<label class="field sub sw-row" for="${id}"><span class="lab">.*?</span><button type="button" role="switch" class="switch" id="${id}" aria-checked="false" aria-labelledby="${id}Label"[^>]*></button></label>`);
-  assert.match(calcPage, row, `${id}: підпис ліворуч, повзунок праворуч`);
-}
-assert.match(calcPage, /id="nightCarryOut"[^>]* disabled>/, 'без нічних змін повзунок переходу неактивний');
+// Перехід нічної зміни прибрано (1.26.0): повзунків немає; прапорців у застосунку теж немає
+assert.ok(!/nightCarry|infoNightCarry/.test(html) && !/CARRY_IDS|setCarryIn|needsNextCarryIn|isCarryOn|'nightCarry/.test(app), 'повзунків переходу немає');
 assert.ok(!/type="checkbox"/.test(html) && !/checkbox/.test(app), 'прапорців немає');
 
 // Android «Назад»: MainActivity питає сторінку (salaryBack), і лише якщо панель не була відкрита — звичайна дія.
@@ -114,12 +109,6 @@ assert.ok(fontRules >= 5, `знайдено правил шрифту полів
 assert.match(css, /^input,select,textarea\{font-size:16px\}/m, 'базовий розмір для всіх полів');
 assert.match(rule('.tile-input'), /font-size:20px/, 'числа в плитках — 20 px');
 assert.match(rule('.ctl input,.ctl select'), /font-size:16px/, 'поля калькулятора — 16 px');
-
-// вимкнена доріжка на синьому рядку нічної зміни в темній темі: контраст із тлом не менше 3:1
-const lum = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
-const offTrack = css.match(/\[data-theme=dark\] \.field\.sub\{--switch-off:(#[0-9a-f]{6})\}/)[1];
-const rowBg = css.match(/\[data-theme=dark\]\{[^}]*--primary-soft:(#[0-9a-f]{6})/)[1];
-assert.ok((lum(offTrack) + 0.05) / (lum(rowBg) + 0.05) >= 3, `контраст ${offTrack} на ${rowBg}`);
 
 // ---------- 3. Перший запуск: чиста функція ----------
 const mem = init => { const m = new Map(Object.entries(init)); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k), get length() { return m.size; }, key: i => [...m.keys()][i] ?? null }; };
@@ -192,34 +181,6 @@ assert.equal(getEl('profileName').value, 'Володимир');
   assert.equal(getEl('netResult').innerText, new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN' }).format(res.net), 'нетто без відрахування');
   assert.equal(getEl('dedExtra').classList.contains('hidden'), true, 'у «Деталях» рядка відрахування немає');
 
-  // Повзунки нічної зміни: стан — aria-checked, у даних місяця true / false
-  const state = id => getEl(id).attrs['aria-checked'];
-  const adj = () => getEl('infoNightCarryVal').innerText;
-  assert.equal(getEl('nightCarryOut').disabled, true);
-  await click('nightCarryOut');
-  assert.equal(state('nightCarryOut'), 'false', 'неактивний повзунок не перемикається'); assert.strictEqual(record().nightCarryOut, false);
-  await type('nightShifts', '3');
-  assert.equal(getEl('nightCarryOut').disabled, false);
-  await click('nightCarryOut');
-  assert.equal(state('nightCarryOut'), 'true'); assert.strictEqual(record().nightCarryOut, true); assert.equal(adj(), '−6');
-  await type('nightShifts', '');
-  assert.equal(getEl('nightCarryOut').disabled, true); assert.strictEqual(record().nightCarryOut, false, 'неактивний не враховується й не зберігається'); assert.equal(adj(), '0');
-  await type('nightShifts', '3');
-  assert.equal(state('nightCarryOut'), 'true', 'позначка не знялась'); assert.strictEqual(record().nightCarryOut, true);
-  await click('nightCarryIn'); assert.strictEqual(record().nightCarryIn, true); assert.equal(adj(), '0');
-  await click('nightCarryIn'); assert.strictEqual(record().nightCarryIn, false); assert.equal(adj(), '−6');
-  // «з попереднього місяця» вмикається саме в ще не збереженому наступному місяці; дотик ховає підказку
-  const [y, m] = month.split('-').map(Number);
-  const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
-  const select = async id => { getEl('monthSelect').value = id; await fire(body, 'change', getEl('monthSelect')); await sleep(40); };
-  await select(next);
-  assert.equal(state('nightCarryIn'), 'true', 'увімкнено за попереднім місяцем'); assert.equal(state('nightCarryOut'), 'false');
-  assert.equal(hidden('nightCarryInHint'), false); assert.equal(adj(), '+6');
-  await click('nightCarryIn');
-  assert.equal(state('nightCarryIn'), 'false'); assert.equal(hidden('nightCarryInHint'), true);
-  assert.strictEqual(JSON.parse(store.get(`guest_month_${next}`)).nightCarryIn, false);
-  await select(month);
-  assert.deepEqual([state('nightCarryOut'), state('nightCarryIn')], ['true', 'false'], 'збережений місяць відкривається зі своїм станом');
 }
 
 // 4b. «Вигляд»: мова й тема працюють і зберігаються
