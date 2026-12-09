@@ -5,11 +5,11 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const LOCKED = {
-  'js/calc.js': '1036978066465deb87d2c76ed362647e9323d0ddc3c2d3e629a5b4b34532b5d7',   // оновлено за рішенням власника 2026-12-03, гілка feature/no-night-carry
-  'js/pit.js': '4a8b0db5a3eeab44156e4e04ef7d817b725a914342bcc67651d26a4bb45f9042',   // оновлено за рішенням власника 2026-11-26, гілка feature/deductions-view
+  'js/calc.js': '4643532fee901eca6335ba970ac0feb45247949504396f6107dfdb9de74b87e3',   // оновлено за рішенням власника 2026-12-09, гілка feature/ppk-employer-tax
+  'js/pit.js': '71eec284ed07995761c65f7ec97f392353eaf3d6cd90ff657bf97c1d708499c8',   // оновлено за рішенням власника 2026-12-09, гілка feature/ppk-employer-tax
   'js/stats.js': '290c08caa8cba8544286c5403d89e554cc810708128492299990f70acfe20bd0',
-  'tests/golden.json': '2fd316653ff82736c9f21e219d8834bbf6d0c0519c5fccbe5dcf7ccb42a023a5',
-  'tests/reference.mjs': 'd2affb5a3dd010d4df49cc33efbf88cc2556dc2e1f653930c7cc9cad7a94ada8',   // оновлено за рішенням власника 2026-11-26, гілка feature/extra-deduction
+  'tests/golden.json': '5188b04955cc64a46c3fc4616e97ebd50641a5e2f28af1b7fd85bfe000c109de',   // оновлено за рішенням власника 2026-12-09, гілка feature/ppk-employer-tax
+  'tests/reference.mjs': 'cdff6e81bcaeb5654b09967550c22df0af4dabe3e9fb9b00893ab7f45dfb36e6',   // оновлено за рішенням власника 2026-12-09, гілка feature/ppk-employer-tax
 };
 
 let failed = 0;

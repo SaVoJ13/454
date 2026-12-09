@@ -118,6 +118,7 @@ Object.assign(dict.uk, {
   dedPitExempt: "PIT: звільнення до 26 років — 0", dedPitExtra: "PIT 32 % понад 120 000", dedPpk: "PPK 2 %",
   dedBenefitZus: "Бенефіт: ZUS/NFZ", dedBenefitTax: "Бенефіт: податок", dedLaundry: "+ Компенсація за прання",
   dedTotal: "Разом відрахувань", dedCheck: "Брутто − відрахування + прання = Нетто",
+  dedPpkEmployer: "PPK роботодавця (в базі PIT): {sum} — оподатковуваний дохід, від виплати не віднімається",
   dedRoundNote: "Сума рядків може відрізнятися на 0,01–0,02 zł через округлення"
 });
 
@@ -163,6 +164,7 @@ Object.assign(dict.pl, {
   dedPitExempt: "PIT: zwolnienie do 26 lat — 0", dedPitExtra: "PIT 32% powyżej 120 000", dedPpk: "PPK 2%",
   dedBenefitZus: "Benefit: ZUS/NFZ", dedBenefitTax: "Benefit: podatek", dedLaundry: "+ Ekwiwalent za pranie",
   dedTotal: "Razem potrąceń", dedCheck: "Brutto − potrącenia + pranie = Netto",
+  dedPpkEmployer: "PPK pracodawcy (w podstawie PIT): {sum} — przychód podatkowy, nie jest odejmowany od wypłaty",
   dedRoundNote: "Suma pozycji może różnić się o 0,01–0,02 zł z powodu zaokrągleń"
 });
 

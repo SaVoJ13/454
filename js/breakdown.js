@@ -1,4 +1,4 @@
-/* Розклад відрахувань для «Деталей». Чистий модуль без DOM і Firebase; математики не змінює.
+/* Розклад відрахувань для «Деталей». Чистий модуль без DOM і Firebase; математики не змінює. База PIT враховує PPK роботодавця (res.ppkEmployer), довідково повертається ppkEmployer — він не входить у rows і total.
    Дзеркало compute() з calc.js — тест breakdown.mjs ловить розбіжність: ті самі вирази в тому самому порядку. */
 import { CONFIG, r2 } from './calc.js';
 
@@ -21,9 +21,10 @@ export function deductionsBreakdown(res, inputs, extraPit = 0) {
   const healthBase = res.gross - zus;
   const nfz = Math.round((healthBase * CONFIG.NFZ) * 100) / 100;
 
+  const ppkEmployer = res.ppkEmployer;   // оподатковуваний внесок PPK роботодавця: лише в базі PIT, з виплати не віднімається
   let pit = 0;
   if (!inputs.isUnder26) {
-    const pitBase = Math.round(Math.max(0, healthBase - CONFIG.KWOTA_WOLNA));
+    const pitBase = Math.round(Math.max(0, healthBase + ppkEmployer - CONFIG.KWOTA_WOLNA));
     pit = Math.max(0, Math.round((pitBase * CONFIG.PIT) - CONFIG.KWOTA_WOLNA));
   }
 
@@ -44,7 +45,7 @@ export function deductionsBreakdown(res, inputs, extraPit = 0) {
   const rowsGrosze = Object.values(rows).reduce((s, v) => s + Math.round(v * 100), 0);
   return {
     raw: { zus, nfz, pit, ppk: ppkCost, deduction: extraInsurance, benefit: totalBenefitCost, laundry: res.laundryAllowance },
-    zusTotal, rows, laundry: r2(res.laundryAllowance), total,
+    ppkEmployer, zusTotal, rows, laundry: r2(res.laundryAllowance), total,
     roundingDiffers: rowsGrosze !== Math.round(total * 100),
     checkDiffers: shown(res.gross) - shown(total) + shown(res.laundryAllowance) !== shown(res.net - extraPit)
   };

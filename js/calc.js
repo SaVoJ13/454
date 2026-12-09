@@ -3,7 +3,7 @@
 
 export const CONFIG = {
   ZUS: 0.1371, NFZ: 0.09, PIT: 0.12, KWOTA_WOLNA: 300.00,
-  LAUNDRY_MAX: 16.00, BENEFIT_ZUS_NFZ: 30.25, BENEFIT_TAX: 54.00,
+  LAUNDRY_MAX: 16.00, BENEFIT_ZUS_NFZ: 30.25, BENEFIT_TAX: 51.00,
   EXTRA_INSURANCE_RATE: 36.70, NIGHT_SHIFT_BONUS: 30.00,
   WEEKEND_DAY_RATE: 100.00, DAILY_HOURS: 8,
   MIN_WAGES: { 2024: 4300, 2025: 4666, 2026: 4806, 2027: 4950 }   // 2027: Dz.U. 2026 poz. 1213
@@ -148,9 +148,12 @@ export function compute(inputs) {
   const healthBase = gross - zus;
   const nfz = Math.round((healthBase * CONFIG.NFZ) * 100) / 100;
 
+  // Внесок PPK роботодавця 1,5 % — оподатковуваний дохід (рядок «Przychód - wpł. PPK» у розрахунковому листі): збільшує
+  // базу PIT, але не віднімається від виплати (рішення власника 2026-12-09)
+  const ppkEmployer = ppkActive ? Math.round((gross * 0.015 + Number.EPSILON) * 100) / 100 : 0;
   let pit = 0;
   if (!isUnder26) {
-    const pitBase = Math.round(Math.max(0, healthBase - CONFIG.KWOTA_WOLNA));
+    const pitBase = Math.round(Math.max(0, healthBase + ppkEmployer - CONFIG.KWOTA_WOLNA));
     pit = Math.max(0, Math.round((pitBase * CONFIG.PIT) - CONFIG.KWOTA_WOLNA));
   }
 
@@ -164,7 +167,7 @@ export function compute(inputs) {
   const net = gross - zus - nfz - pit - ppkCost - extraInsurance - totalBenefitCost + laundryAllowance;
 
   return {
-    gross, net, adjustedBase, l4Pay, presenceBonusPct, qualityBonusPct, extraBonus,
+    gross, net, ppkEmployer, adjustedBase, l4Pay, presenceBonusPct, qualityBonusPct, extraBonus,
     presenceBonusAmount, qualityBonusAmount, bonusAmount, nightTariff, laundryAllowance,
     totalMorningShifts, totalNightShifts, totalNightTimePay, totalNightShiftPay,
     totalNightPay, totalWeekendPay, totalOvertimePay, totalOvertimeNet,

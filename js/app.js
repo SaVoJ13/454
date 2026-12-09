@@ -1591,6 +1591,8 @@ function showBreakdown(res, inputs, extraPit) {
   put('dedLaundryVal', '+' + formatPLN(b.laundry));
   put('dedTotalVal', formatPLN(b.total));
   put('dedCheckVal', `${formatPLN(res.gross)} − ${formatPLN(b.total)} + ${formatPLN(b.laundry)} = ${formatPLN(res.net - extraPit)}`);
+  put('dedPpkEmployer', dict[currentLang].dedPpkEmployer.replace('{sum}', formatPLN(b.ppkEmployer)));
+  document.getElementById('dedPpkEmployer').classList.toggle('hidden', !inputs.ppkActive);
   document.getElementById('dedRoundNote').classList.toggle('hidden', !(b.roundingDiffers || b.checkDiffers));
 }
 
