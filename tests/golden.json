@@ -2,7 +2,8 @@
   "compute": {
     "empty": {
       "gross": 5750,
-      "net": 4135.175,
+      "net": 4138.175,
+      "ppkEmployer": 0,
       "adjustedBase": 5750,
       "l4Pay": 0,
       "presenceBonusPct": 5,
@@ -29,7 +30,8 @@
     },
     "fullMonth": {
       "gross": 7149.49,
-      "net": 5105.104921,
+      "net": 5108.104921,
+      "ppkEmployer": 0,
       "adjustedBase": 5750,
       "l4Pay": 0,
       "presenceBonusPct": 5,
@@ -56,7 +58,8 @@
     },
     "overtimeAndWeekends": {
       "gross": 9533.898571428572,
-      "net": 6729.67917252381,
+      "net": 6732.67917252381,
+      "ppkEmployer": 0,
       "adjustedBase": 5750,
       "l4Pay": 0,
       "presenceBonusPct": 5,
@@ -83,7 +86,8 @@
     },
     "under26Ppk": {
       "gross": 6632.52,
-      "net": 4970.511108,
+      "net": 4973.511108,
+      "ppkEmployer": 99.49,
       "adjustedBase": 5750,
       "l4Pay": 0,
       "presenceBonusPct": 5,
@@ -110,7 +114,8 @@
     },
     "noInsurance": {
       "gross": 7199.5657142857135,
-      "net": 5172.839540571427,
+      "net": 5175.839540571427,
+      "ppkEmployer": 0,
       "adjustedBase": 5750,
       "l4Pay": 0,
       "presenceBonusPct": 5,
@@ -137,7 +142,8 @@
     },
     "premiumVacationBlood": {
       "gross": 7153.301428571428,
-      "net": 5102.532374142857,
+      "net": 5105.532374142857,
+      "ppkEmployer": 0,
       "adjustedBase": 5750,
       "l4Pay": 0,
       "presenceBonusPct": 5,
@@ -164,7 +170,8 @@
     },
     "premiumL4": {
       "gross": 5435.026190476191,
-      "net": 4070.5319853809533,
+      "net": 4073.5319853809533,
+      "ppkEmployer": 0,
       "adjustedBase": 3833.3333333333335,
       "l4Pay": 1323.1133333333335,
       "presenceBonusPct": 0,
@@ -191,7 +198,8 @@
     },
     "premiumL4Cached": {
       "gross": 5666.61761904762,
-      "net": 4176.471271095239,
+      "net": 4179.471271095239,
+      "ppkEmployer": 0,
       "adjustedBase": 4408.333333333334,
       "l4Pay": 842.8000000000001,
       "presenceBonusPct": 5,
@@ -218,7 +226,8 @@
     },
     "minWage2024": {
       "gross": 8024.8154545454545,
-      "net": 5700.715982999999,
+      "net": 5703.715982999999,
+      "ppkEmployer": 0,
       "adjustedBase": 5750,
       "l4Pay": 0,
       "presenceBonusPct": 5,
@@ -245,7 +254,8 @@
     },
     "highSalary": {
       "gross": 19514.3,
-      "net": 13533.439469999998,
+      "net": 13536.439469999998,
+      "ppkEmployer": 0,
       "adjustedBase": 12000,
       "l4Pay": 0,
       "presenceBonusPct": 5,

@@ -21,7 +21,7 @@ for (const insuranceActive of [true, false]) {
   const r = compute({ ...base, insuranceActive });
   same(compute({ ...base, insuranceActive, extraDeductionAmount: undefined }), r, `undefined, ${insuranceActive}`);
   const zus = (r.gross - r.l4Pay) * CONFIG.ZUS, health = r.gross - zus, nfz = Math.round(health * CONFIG.NFZ * 100) / 100;
-  const pit = Math.max(0, Math.round(Math.round(Math.max(0, health - CONFIG.KWOTA_WOLNA)) * CONFIG.PIT - CONFIG.KWOTA_WOLNA));
+  const pit = Math.max(0, Math.round(Math.round(Math.max(0, health + r.ppkEmployer - CONFIG.KWOTA_WOLNA)) * CONFIG.PIT - CONFIG.KWOTA_WOLNA));
   const old = r.gross - zus - nfz - pit - r.gross * 0.02 - (insuranceActive ? CONFIG.EXTRA_INSURANCE_RATE : 0)
     - (CONFIG.BENEFIT_ZUS_NFZ + CONFIG.BENEFIT_TAX) + r.laundryAllowance;
   assert.ok(Object.is(r.net, old), `стара формула, ${insuranceActive}: ${r.net} ≠ ${old}`);
